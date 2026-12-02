@@ -29,9 +29,12 @@ export interface Memory {
   personality: 'cheerful' | 'curious' | 'sassy';
   ghosted: number;
   resurrected: number;
+  today: number; // local day index
+  dayHabits: Record<number, string[]>; // local day -> habit ids done that day
+  fullDayList: number[]; // local days on which every then-active habit was done
 }
 
-export function buildMemory(pet: Pet, now: number, tz: number): Memory {
+export function buildMemory(pet: Pet, now: number, tz: number, activeIds?: string[]): Memory {
   const created = pet.log[0]?.ts ?? now;
   const reversed = new Set(pet.log.flatMap((e) => (e.type === 'Reversal' && e.ts <= now ? [e.reversesCheckInId] : [])));
   const byDay = new Map<number, Set<string>>();
@@ -45,8 +48,28 @@ export function buildMemory(pet: Pet, now: number, tz: number): Memory {
     if (!byDay.has(d)) byDay.set(d, new Set());
     byDay.get(d)!.add(e.habitId);
   }
-  const ids = pet.habits.map((h) => h.id);
-  const fullDays = [...byDay.values()].filter((s) => ids.every((id) => s.has(id))).length;
+  const ids = activeIds ?? pet.habits.map((h) => h.id);
+  // Habit activation intervals, so each day is judged against the habits active
+  // that day (same union rule as the engine), not today's list.
+  const spans: { id: string; from: number; to: number }[] = [];
+  const open = new Map<string, number>();
+  for (const e of pet.log) {
+    if (e.ts > now) break;
+    if (e.type === 'PetCreated') e.habitIds.forEach((id) => open.set(id, e.ts));
+    if (e.type === 'HabitAdded') open.set(e.habitId, e.ts);
+    if (e.type === 'HabitRemoved' && open.has(e.habitId)) {
+      spans.push({ id: e.habitId, from: open.get(e.habitId)!, to: e.ts });
+      open.delete(e.habitId);
+    }
+  }
+  open.forEach((from, id) => spans.push({ id, from, to: Infinity }));
+  const habitsOnDay = (d: number) => {
+    const start = d * 86_400_000 - tz * 60_000;
+    const end = start + 86_400_000;
+    return [...new Set(spans.filter((s) => s.from < end && s.to >= start).map((s) => s.id))];
+  };
+  const fullDayList = [...byDay].filter(([d, s]) => habitsOnDay(d).every((id) => s.has(id))).map(([d]) => d);
+  const fullDays = fullDayList.length;
   const today = localDay(now, tz);
   const hatchDay = localDay(created, tz);
   const daysTogether = Math.max(0, today - hatchDay);
@@ -65,6 +88,9 @@ export function buildMemory(pet: Pet, now: number, tz: number): Memory {
     personality: consistency >= 0.6 ? 'cheerful' : consistency >= 0.3 ? 'curious' : 'sassy',
     ghosted: pet.lives?.ghosted ?? 0,
     resurrected: pet.lives?.resurrected ?? 0,
+    today,
+    fullDayList,
+    dayHabits: Object.fromEntries([...byDay].map(([d, set]) => [d, [...set]])),
   };
 }
 
@@ -84,6 +110,8 @@ export interface SaveData {
   sound: boolean;
   music: boolean;
   timeOffsetMs: number;
+  /** Shop state: owned item ids, equipped accessory/scene, coins spent so far. */
+  shop: { owned: string[]; accessory: string | null; scene: string; spent: number };
 }
 
 const KEY = 'hag:v1';
@@ -100,12 +128,19 @@ export const HABIT_PRESETS: HabitDef[] = [
 ];
 
 export function loadSave(): SaveData {
-  const empty: SaveData = { pet: null, graveyard: [], sound: true, music: false, timeOffsetMs: 0 };
+  const empty: SaveData = {
+    pet: null,
+    graveyard: [],
+    sound: true,
+    music: false,
+    timeOffsetMs: 0,
+    shop: { owned: ['garden', 'bedroom'], accessory: null, scene: 'garden', spent: 0 },
+  };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
-    return { ...empty, ...parsed };
+    return { ...empty, ...parsed, shop: { ...empty.shop, ...(parsed.shop ?? {}) } };
   } catch {
     return empty;
   }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PetState } from '../engine';
-import { PixelSprite, type SpriteName } from './sprites';
+import { AccessoryArt, PixelSprite, type SpriteName } from './sprites';
 
 export type Expression = 'happy' | 'excited' | 'sleeping' | 'hungry' | 'sick' | 'ghost' | 'recovering' | 'celebrate';
 export type Reaction = 'excited' | 'celebrate' | null;
@@ -66,7 +66,19 @@ const PARTICLES: Partial<Record<Expression, { glyph: string; count: number }>> =
   recovering: { glyph: '✧', count: 4 },
 };
 
-export function Pet({ state, reaction, name }: { state: PetState; reaction: Reaction; name: string }) {
+export function Pet({
+  state,
+  reaction,
+  name,
+  size = 7,
+  accessory = null,
+}: {
+  state: PetState;
+  reaction: Reaction;
+  name: string;
+  size?: number;
+  accessory?: string | null;
+}) {
   const frame = useFrame(350);
   const expr = expressionOf(state, reaction);
   const p = PARTICLES[expr];
@@ -87,7 +99,10 @@ export function Pet({ state, reaction, name }: { state: PetState; reaction: Reac
           ))}
         </div>
       )}
-      <PixelSprite name={spriteFor(expr, frame)} size={7} label={`${name} ${LABELS[expr]}`} className="pet__sprite" />
+      <div className="pet__body">
+        <PixelSprite name={spriteFor(expr, frame)} size={size} label={`${name} ${LABELS[expr]}`} className="pet__sprite" />
+        {accessory && expr !== 'ghost' && expr !== 'recovering' && <AccessoryArt id={accessory} size={size} />}
+      </div>
       <div className="pet__shadow" aria-hidden="true" />
     </div>
   );
