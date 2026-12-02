@@ -69,7 +69,7 @@ describe('Property 5: reversal round-trip (Requirements 3.2, 3.4, 3.5, 9.3)', ()
 
   it('log + check-in + reversal equals log without them, for every T >= r', () => {
     fc.assert(
-      fc.property(arbCase, ({ log, queryTime, tzOffsetMinutes, habit, cTs, rTs, T }) => {
+      fc.property(arbCase, ({ log, tzOffsetMinutes, habit, cTs, rTs, T }) => {
         const withC: PetEvent[] = [
           ...log,
           { type: 'CheckIn', ts: cTs, habitId: habit, id: 'cx' },

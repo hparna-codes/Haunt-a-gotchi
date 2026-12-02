@@ -2,7 +2,8 @@
 inclusion: always
 ---
 # Architecture
-- Stack: React + Vite + TypeScript (strict) + Tailwind. Tests: Vitest + fast-check. Run tests with `npm.cmd test` (Windows).
+- Stack: React + Vite + TypeScript (strict) + plain CSS (src/styles.css, no Tailwind).
+- UI lives in src/App.tsx and src/ui/ (Device, sprites, sound, store); template dialogue in src/ai/dialogue.ts. Tests: Vitest + fast-check. Run tests with `npm.cmd test` (Windows).
 - src/engine/: pure deterministic pet engine. Public API is ONLY `computePetState(log, queryTime, tzOffsetMinutes)` and constants from src/engine/index.ts. Never import engine internals from UI.
 - UI never mutates pet state. UI appends PetEvents to the log, saves the log, and recomputes state.
 - Persistence: localStorage (key `hag:log:v1`), no backend database, no accounts.
