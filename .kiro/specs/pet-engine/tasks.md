@@ -60,7 +60,7 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - **Validates: Requirements 10.2, 10.3, 10.5, 9.5**
 
 - [ ] 7. Implement the chronological fold and state machine
-  - [ ] 7.1 Create `src/engine/fold.ts`: `FoldState` accumulator (ts, un-clamped stats, habit activation intervals, active/reversed check-ins, pause, ghost, streak, resurrected) and the timeline walk merging event timestamps, local midnights, and stat-zero crossings; decay applied only while alive and unpaused; ghost at health 0 freezes stats; check-ins while ghost change no stats; day/streak evaluation at each midnight with union-semantics day habit sets, neutral paused days (a day overlapping a pause is neutral unless it is a Full_Habit_Day), streak only on days strictly after ghost-entry day; resurrection at 3 consecutive full-habit days restoring `RESURRECTION_BASELINE`; export the internal continuation function for Property 7
+  - [x] 7.1 Create `src/engine/fold.ts`: `FoldState` accumulator (ts, un-clamped stats, habit activation intervals, active/reversed check-ins, pause, ghost, streak, resurrected) and the timeline walk merging event timestamps, local midnights, and stat-zero crossings; decay applied only while alive and unpaused; ghost at health 0 freezes stats; check-ins while ghost change no stats; day/streak evaluation at each midnight with union-semantics day habit sets, neutral paused days (a day overlapping a pause is neutral unless it is a Full_Habit_Day), streak only on days strictly after ghost-entry day; resurrection at 3 consecutive full-habit days restoring `RESURRECTION_BASELINE`; export the internal continuation function for Property 7
     - _Requirements: 4.1, 5.1–5.6, 6.1–6.5, 7.1–7.5, 3.4_
   - [ ] 7.2 Write property tests for decay over the fold, ghost, pause, and streak behavior
     - **Property 7: Decay decomposition** — fold t0→t1 then continue from the t1 state to t2 equals one fold t0→t2 (test the exported continuation function)
@@ -82,7 +82,7 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - _Requirements: 7.3, 7.5, 7.6, 6.2_
 
 - [ ] 8. Implement the public API and wire the pipeline
-  - [ ] 8.1 Create `src/engine/index.ts`: `computePetState(log, queryTime, tzOffsetMinutes)` wiring validator → calendar → fold, clamping stats on emit, returning `PetState` or `EngineError`; export `validateEventLog` and all public constants; no side effects, no wall-clock, no mutable stat storage
+  - [x] 8.1 Create `src/engine/index.ts`: `computePetState(log, queryTime, tzOffsetMinutes)` wiring validator → calendar → fold, clamping stats on emit, returning `PetState` or `EngineError`; export `validateEventLog` and all public constants; no side effects, no wall-clock, no mutable stat storage
     - _Requirements: 1.1, 1.6, 2.3, 2.4, 8.3_
   - [ ] 8.2 Write property tests for the public API invariants
     - **Property 1: Determinism** — repeated calls with equal inputs (including tz offset) return deep-equal states

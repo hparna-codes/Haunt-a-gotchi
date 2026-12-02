@@ -160,6 +160,30 @@
         "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
         "timestamp": 1796250890351
       }
+    ],
+    "7.1 Create `src/engine/fold.ts`: `FoldState` accumulator (ts, un-clamped stats, habit activation intervals, active/reversed check-ins, pause, ghost, streak, resurrected) and the timeline walk merging event timestamps, local midnights, and stat-zero crossings; decay applied only while alive and unpaused; ghost at health 0 freezes stats; check-ins while ghost change no stats; day/streak evaluation at each midnight with union-semantics day habit sets, neutral paused days (a day overlapping a pause is neutral unless it is a Full_Habit_Day), streak only on days strictly after ghost-entry day; resurrection at 3 consecutive full-habit days restoring `RESURRECTION_BASELINE`; export the internal continuation function for Property 7": [
+      {
+        "executionId": "6c5aae51-14c1-4255-a03c-7539d83ae3f5",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796251307655
+      },
+      {
+        "executionId": "6c5aae51-14c1-4255-a03c-7539d83ae3f5",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796252218345
+      }
+    ],
+    "8.1 Create `src/engine/index.ts`: `computePetState(log, queryTime, tzOffsetMinutes)` wiring validator → calendar → fold, clamping stats on emit, returning `PetState` or `EngineError`; export `validateEventLog` and all public constants; no side effects, no wall-clock, no mutable stat storage": [
+      {
+        "executionId": "6c5aae51-14c1-4255-a03c-7539d83ae3f5",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796251340098
+      },
+      {
+        "executionId": "6c5aae51-14c1-4255-a03c-7539d83ae3f5",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796252220586
+      }
     ]
   }
 }
