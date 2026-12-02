@@ -38,20 +38,20 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - **Property 8: Health decay gating** — test directly on the decay functions with arbitrary starting stats: health never decreases over an interval in which hunger > 0 and happiness > 0 throughout
     - **Validates: Requirements 4.4**
 
-- [ ] 5. Build the fast-check generators
-  - [ ] 5.1 Create `src/engine/__tests__/generators.ts`: `arbHabitId`, `arbCheckInId`, `arbTzOffset` ([-720, 840]), `arbTs` (bounded ~30-day window), `arbValidLog` (stateful chronological generator valid by construction), `arbValidLogGhost`, `arbMalformedLog`, `arbFutureEvents`, `arbPauseInterval`
+- [x] 5. Build the fast-check generators
+  - [x] 5.1 Create `src/engine/__tests__/generators.ts`: `arbHabitId`, `arbCheckInId`, `arbTzOffset` ([-720, 840]), `arbTs` (bounded ~30-day window), `arbValidLog` (stateful chronological generator valid by construction), `arbValidLogGhost`, `arbMalformedLog`, `arbFutureEvents`, `arbPauseInterval`
     - `arbValidLog` tracks the same invariants the validator enforces (habit sizes, active check-ins per day, active habits per timestamp)
     - _Requirements: 9.1, 9.2_
 
 - [ ] 6. Implement event log validator
-  - [ ] 6.1 Create `src/engine/validate.ts`: structural pass (known types, numeric ts, chronological order, PetCreated first) and semantic pass (habit set size 1–3 at every step, no duplicate active check-in per habit/day, check-ins only for active habits, reversal references known check-in, query-time truncation `ts <= queryTime`)
+  - [x] 6.1 Create `src/engine/validate.ts`: structural pass (known types, numeric ts, chronological order, PetCreated first) and semantic pass (habit set size 1–3 at every step, no duplicate active check-in per habit/day, check-ins only for active habits, reversal references known check-in, query-time truncation `ts <= queryTime`)
     - Redundant reversals, redundant Pause, redundant Resume are idempotent no-ops, not errors
     - Return normalized truncated log or `EngineError` with event index and reason
     - _Requirements: 8.4, 3.2, 3.6, 10.5, 10.7, 1.6_
   - [ ] 6.2 Write unit tests for the validator
     - One example per error row in the design's Error Handling table, asserting reason string and event index; redundant pause/resume/reversal accepted
     - _Requirements: 8.4, 5.5, 5.6, 3.4_
-  - [ ] 6.3 Write property tests for validation
+  - [x] 6.3 Write property tests for validation
     - **Property 6: Check-in validation** — duplicate active check-in per habit/day rejected; check-in for inactive habit rejected; pre-PetCreated events rejected
     - **Validates: Requirements 3.2, 3.6, 10.7**
     - **Property 19: Malformed log rejection** — out-of-order timestamps, unknown type, missing ts, pre-PetCreated event all yield descriptive `EngineError`, never a `PetState`

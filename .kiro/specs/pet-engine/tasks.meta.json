@@ -117,6 +117,49 @@
         "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
         "timestamp": 1796250373903
       }
+    ],
+    "5.1 Create `src/engine/__tests__/generators.ts`: `arbHabitId`, `arbCheckInId`, `arbTzOffset` ([-720, 840]), `arbTs` (bounded ~30-day window), `arbValidLog` (stateful chronological generator valid by construction), `arbValidLogGhost`, `arbMalformedLog`, `arbFutureEvents`, `arbPauseInterval`": [
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250513105
+      },
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250550386
+      }
+    ],
+    "5. Build the fast-check generators": [
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250550536
+      }
+    ],
+    "6.1 Create `src/engine/validate.ts`: structural pass (known types, numeric ts, chronological order, PetCreated first) and semantic pass (habit set size 1–3 at every step, no duplicate active check-in per habit/day, check-ins only for active habits, reversal references known check-in, query-time truncation `ts <= queryTime`)": [
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250550702
+      },
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250578077
+      }
+    ],
+    "6.3 Write property tests for validation": [
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250578752
+      },
+      {
+        "executionId": "9d68faab-09bb-4aea-bcfa-e36873039f2e",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250890351
+      }
     ]
   }
 }

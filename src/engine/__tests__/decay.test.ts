@@ -15,10 +15,10 @@ import {
 import type { ScaledStats } from '../decay';
 
 const arbStats = fc.record({
-  hunger: fc.double({ min: 1, max: 100 }),
-  happiness: fc.double({ min: 1, max: 100 }),
-  health: fc.double({ min: 0, max: 100 }),
-  energy: fc.double({ min: 0, max: 100 }),
+  hunger: fc.double({ min: 1, max: 100, noNaN: true }),
+  happiness: fc.double({ min: 1, max: 100, noNaN: true }),
+  health: fc.double({ min: 0, max: 100, noNaN: true }),
+  energy: fc.double({ min: 0, max: 100, noNaN: true }),
 });
 
 /** An (stats, dt) pair where hunger and happiness stay > 0 for the whole dt. */
@@ -63,10 +63,10 @@ describe('Property 8: health decay gating (Requirement 4.4)', () => {
 describe('decay composition (Requirement 4.3, decay level)', () => {
   it('t0->t1 then t1->t2 equals t0->t2 for any split, gated or not', () => {
     const arbStatsAny = fc.record({
-      hunger: fc.double({ min: 0, max: 100 }),
-      happiness: fc.double({ min: 0, max: 100 }),
-      health: fc.double({ min: 0, max: 100 }),
-      energy: fc.double({ min: 0, max: 100 }),
+      hunger: fc.double({ min: 0, max: 100, noNaN: true }),
+      happiness: fc.double({ min: 0, max: 100, noNaN: true }),
+      health: fc.double({ min: 0, max: 100, noNaN: true }),
+      energy: fc.double({ min: 0, max: 100, noNaN: true }),
     });
     const arbCase = fc.record({
       stats: arbStatsAny,
@@ -120,3 +120,4 @@ describe('gated health decay actually fires (Requirement 4.4)', () => {
     expect(s.health - gated.health).toBe(SCALED_DECAY_PER_MS.health);
   });
 });
+
