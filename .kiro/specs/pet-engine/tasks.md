@@ -22,19 +22,19 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
   - [x] 2.3 Create `src/engine/constants.ts` with public constants: `HATCH_STATS` (all 80), `CHECK_IN_HUNGER_GAIN = 25`, `CHECK_IN_HAPPINESS_GAIN = 15`, `CHECK_IN_HEALTH_GAIN = 10`, `CHECK_IN_ENERGY_GAIN = 10`, decay rates (hunger 25/12, happiness 5/3, energy 25/18, health 1, per hour), `RESURRECTION_BASELINE` (all 60), `MAX_HABITS = 3`, `MIN_HABITS = 1`
     - _Requirements: 4.2, 7.6, 11.1, 10.1_
 
-- [ ] 3. Implement day calendar
+- [x] 3. Implement day calendar
   - [x] 3.1 Create `src/engine/calendar.ts`: `dayIndex(ts, tzOffsetMinutes) = floor((ts + offsetMs) / 86_400_000)`, local-midnight enumeration between two timestamps, day-boundary helpers
     - Pure integer arithmetic only; no `Date` timezone machinery
     - _Requirements: 1.7_
-  - [ ] 3.2 Write unit tests for the calendar
+  - [x] 3.2 Write unit tests for the calendar
     - Verify ±1440-minute offset shifts day index by exactly ±1; a 23:30-local check-in moves across a day boundary when the offset shifts; midnights enumerate correctly
     - _Requirements: 1.7_
 
-- [ ] 4. Implement decay math
+- [x] 4. Implement decay math
   - [x] 4.1 Create `src/engine/decay.ts`: per-millisecond linear rates, interval integration clamped to [0, 100], zero-crossing time computation for hunger/happiness, gated health decay (only when hunger or happiness is 0)
     - Integration must be exact so t0→t2 equals t0→t1 then t1→t2 for any split point
     - _Requirements: 4.1, 4.3, 4.4, 2.2_
-  - [ ] 4.2 Write property tests for decay
+  - [x] 4.2 Write property tests for decay
     - **Property 8: Health decay gating** — test directly on the decay functions with arbitrary starting stats: health never decreases over an interval in which hunger > 0 and happiness > 0 throughout
     - **Validates: Requirements 4.4**
 

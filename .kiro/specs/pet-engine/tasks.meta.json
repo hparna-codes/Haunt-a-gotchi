@@ -79,6 +79,44 @@
         "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
         "timestamp": 1796249757328
       }
+    ],
+    "3.2 Write unit tests for the calendar": [
+      {
+        "executionId": "120cbd1f-e45e-4e1f-9b9f-33517d5a1ad2",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796249971671
+      },
+      {
+        "executionId": "120cbd1f-e45e-4e1f-9b9f-33517d5a1ad2",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250015136
+      }
+    ],
+    "3. Implement day calendar": [
+      {
+        "executionId": "120cbd1f-e45e-4e1f-9b9f-33517d5a1ad2",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250015434
+      }
+    ],
+    "4.2 Write property tests for decay": [
+      {
+        "executionId": "120cbd1f-e45e-4e1f-9b9f-33517d5a1ad2",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250015806
+      },
+      {
+        "executionId": "120cbd1f-e45e-4e1f-9b9f-33517d5a1ad2",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250373629
+      }
+    ],
+    "4. Implement decay math": [
+      {
+        "executionId": "120cbd1f-e45e-4e1f-9b9f-33517d5a1ad2",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796250373903
+      }
     ]
   }
 }
