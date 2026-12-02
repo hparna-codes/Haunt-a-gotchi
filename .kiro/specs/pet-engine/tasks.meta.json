@@ -55,6 +55,30 @@
         "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
         "timestamp": 1796214138069
       }
+    ],
+    "3.1 Create `src/engine/calendar.ts`: `dayIndex(ts, tzOffsetMinutes) = floor((ts + offsetMs) / 86_400_000)`, local-midnight enumeration between two timestamps, day-boundary helpers": [
+      {
+        "executionId": "bd88f09c-2086-45b7-a911-75cca6923ef9",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796214249707
+      },
+      {
+        "executionId": "bd88f09c-2086-45b7-a911-75cca6923ef9",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796214471671
+      }
+    ],
+    "4.1 Create `src/engine/decay.ts`: per-millisecond linear rates, interval integration clamped to [0, 100], zero-crossing time computation for hunger/happiness, gated health decay (only when hunger or happiness is 0)": [
+      {
+        "executionId": "bd88f09c-2086-45b7-a911-75cca6923ef9",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796214471993
+      },
+      {
+        "executionId": "bd88f09c-2086-45b7-a911-75cca6923ef9",
+        "chatSessionId": "sess_87f2fc78-191a-4b97-9ffb-c665cf893673",
+        "timestamp": 1796249757328
+      }
     ]
   }
 }

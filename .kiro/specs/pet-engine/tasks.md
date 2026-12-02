@@ -23,7 +23,7 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - _Requirements: 4.2, 7.6, 11.1, 10.1_
 
 - [ ] 3. Implement day calendar
-  - [ ] 3.1 Create `src/engine/calendar.ts`: `dayIndex(ts, tzOffsetMinutes) = floor((ts + offsetMs) / 86_400_000)`, local-midnight enumeration between two timestamps, day-boundary helpers
+  - [x] 3.1 Create `src/engine/calendar.ts`: `dayIndex(ts, tzOffsetMinutes) = floor((ts + offsetMs) / 86_400_000)`, local-midnight enumeration between two timestamps, day-boundary helpers
     - Pure integer arithmetic only; no `Date` timezone machinery
     - _Requirements: 1.7_
   - [ ] 3.2 Write unit tests for the calendar
@@ -31,7 +31,7 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - _Requirements: 1.7_
 
 - [ ] 4. Implement decay math
-  - [ ] 4.1 Create `src/engine/decay.ts`: per-millisecond linear rates, interval integration clamped to [0, 100], zero-crossing time computation for hunger/happiness, gated health decay (only when hunger or happiness is 0)
+  - [x] 4.1 Create `src/engine/decay.ts`: per-millisecond linear rates, interval integration clamped to [0, 100], zero-crossing time computation for hunger/happiness, gated health decay (only when hunger or happiness is 0)
     - Integration must be exact so t0→t2 equals t0→t1 then t1→t2 for any split point
     - _Requirements: 4.1, 4.3, 4.4, 2.2_
   - [ ] 4.2 Write property tests for decay
