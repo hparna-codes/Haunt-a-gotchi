@@ -12,14 +12,14 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
   - Create minimal `src/` entry placeholder so the TypeScript build passes
   - _Requirements: 9.1_
 
-- [ ] 2. Define shared types, public constants, and error union
-  - [ ] 2.1 Create `src/engine/types.ts` with `PetEvent` (PetCreated, HabitAdded, HabitRemoved, CheckIn, Reversal, Pause, Resume), `Stats`, `PetState`, `DayStreakInfo`, `HabitId`, `CheckInId`, `EventLog`
+- [x] 2. Define shared types, public constants, and error union
+  - [x] 2.1 Create `src/engine/types.ts` with `PetEvent` (PetCreated, HabitAdded, HabitRemoved, CheckIn, Reversal, Pause, Resume), `Stats`, `PetState`, `DayStreakInfo`, `HabitId`, `CheckInId`, `EventLog`
     - Exactly match the discriminated unions and interfaces in the design data models
     - _Requirements: 1.1, 10.1_
-  - [ ] 2.2 Create `src/engine/errors.ts` with the `EngineError` discriminated union (`validation` with `eventIndex` + `reason`, `invalid-log`)
+  - [x] 2.2 Create `src/engine/errors.ts` with the `EngineError` discriminated union (`validation` with `eventIndex` + `reason`, `invalid-log`)
     - Engine never throws for bad input; all failures returned as `EngineError`
     - _Requirements: 8.4_
-  - [ ] 2.3 Create `src/engine/constants.ts` with public constants: `HATCH_STATS` (all 80), `CHECK_IN_HUNGER_GAIN = 25`, `CHECK_IN_HAPPINESS_GAIN = 15`, `CHECK_IN_HEALTH_GAIN = 10`, `CHECK_IN_ENERGY_GAIN = 10`, decay rates (hunger 25/12, happiness 5/3, energy 25/18, health 1, per hour), `RESURRECTION_BASELINE` (all 60), `MAX_HABITS = 3`, `MIN_HABITS = 1`
+  - [x] 2.3 Create `src/engine/constants.ts` with public constants: `HATCH_STATS` (all 80), `CHECK_IN_HUNGER_GAIN = 25`, `CHECK_IN_HAPPINESS_GAIN = 15`, `CHECK_IN_HEALTH_GAIN = 10`, `CHECK_IN_ENERGY_GAIN = 10`, decay rates (hunger 25/12, happiness 5/3, energy 25/18, health 1, per hour), `RESURRECTION_BASELINE` (all 60), `MAX_HABITS = 3`, `MIN_HABITS = 1`
     - _Requirements: 4.2, 7.6, 11.1, 10.1_
 
 - [ ] 3. Implement day calendar
