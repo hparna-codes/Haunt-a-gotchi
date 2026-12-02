@@ -839,5 +839,119 @@ body { background: var(--bg); }
 .toast--reward { background: rgba(36, 26, 8, 0.97); border-color: var(--gold); }
 
 /* Pixel transition between pages */
-.view { animation: pixel-in 0.35s steps(5) both; }
-@keyframes pixel-in { from { opacity: 0; filter: blur(2px); transform: translateY(4px); } to { opacity: 1; filter: none; transform: none; } }
+.view { animation: pixel-in 0.3s steps(4) backwards; }
+@keyframes pixel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ==================================================================== */
+/* Arcade polish: livelier LCD, physical handheld, event card, amber     */
+/* ==================================================================== */
+
+/* Physical plastic: fine grain + soft bevel */
+.handheld {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.035) 1px, transparent 1.5px) 0 0 / 4px 4px,
+    radial-gradient(120% 70% at 20% 0%, rgba(255, 255, 255, 0.07), transparent 55%),
+    linear-gradient(160deg, #2e352e, #1c211c 55%, #141714);
+  border: 1px solid #0a0c0a;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.08), inset 0 -8px 18px rgba(0, 0, 0, 0.55), inset 8px 0 18px rgba(255, 255, 255, 0.02),
+    0 30px 60px rgba(0, 0, 0, 0.6), 0 2px 0 #0a0c0a;
+}
+.handheld__screen { border-radius: 18px; padding: 12px; background: linear-gradient(180deg, #070807, #111411); box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 1px 0 rgba(255, 255, 255, 0.06); }
+.handheld__screen::after { inset: 12px; }
+
+/* Ticker line at the bottom of the LCD */
+.lcd-ticker { position: absolute; left: 24px; right: 24px; bottom: 20px; z-index: 6; font-family: var(--pixel); font-size: 9px; color: #26352b; background: rgba(183, 201, 139, 0.85); border: 2px solid #26352b; border-radius: 3px; padding: 5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lcd-ticker span { animation: blink 1s steps(1) infinite; }
+.handheld--ghost .lcd-ticker { color: var(--accent); background: rgba(8, 18, 11, 0.85); border-color: var(--haunt); }
+.scene__stage { bottom: 15%; }
+
+/* Controls: speaker grille + tactile A / B / C buttons */
+.handheld__controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 14px 10px 4px; }
+.handheld__grille { display: grid; grid-template-columns: repeat(6, 6px); gap: 5px; }
+.handheld__grille i { width: 6px; height: 6px; border-radius: 50%; background: #070807; box-shadow: inset 0 1px 1px #000, 0 1px 0 rgba(255, 255, 255, 0.06); }
+.handheld__hint { justify-self: end; font-family: var(--pixel); font-size: 7px; color: #6f7a6c; letter-spacing: 1px; }
+.pad { display: flex; align-items: flex-start; gap: 18px; }
+.pad__btn {
+  width: 40px; height: 40px; border-radius: 50%; border: none; position: relative;
+  background: radial-gradient(circle at 35% 30%, #4a544a, #2a302a 60%, #1a1e1a);
+  box-shadow: 0 4px 0 #0a0c0a, 0 6px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  color: #9aa595; font-family: var(--pixel); font-size: 9px;
+  transition: transform 0.07s, box-shadow 0.07s;
+}
+.pad__btn::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; background: rgba(0, 0, 0, 0.35); z-index: -1; }
+.pad__btn--main { width: 48px; height: 48px; margin-top: 8px; background: radial-gradient(circle at 35% 30%, #ffd89a, var(--gold) 55%, var(--gold-deep)); color: #3a2400; box-shadow: 0 4px 0 #7a4c10, 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.pad__btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0a0c0a, 0 2px 4px rgba(0, 0, 0, 0.5); }
+.pad__btn--main:active { box-shadow: 0 1px 0 #7a4c10, 0 2px 4px rgba(0, 0, 0, 0.5); }
+@media (max-width: 600px) { .handheld__hint { display: none; } .handheld__controls { grid-template-columns: auto 1fr; } .pad { justify-self: end; } }
+
+/* Ambient life on the LCD */
+.motes { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.motes i { position: absolute; width: 3px; height: 3px; background: #fff; opacity: 0; animation: mote linear infinite; }
+.motes--glow i { width: 4px; height: 4px; box-shadow: 0 0 8px #fff, 0 0 2px #fff; }
+.butterflies { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.butterfly { position: absolute; top: 40%; animation: flutter 11s ease-in-out infinite; }
+.butterfly.b1 { top: 28%; animation-duration: 15s; animation-delay: -6s; }
+
+/* Emotes above the pet */
+.stage-pet { position: relative; }
+.emote { position: absolute; left: 62%; top: -12px; z-index: 3; font-family: var(--pixel); font-size: 13px; color: #fff; background: #26352b; border: 3px solid #fff; border-radius: 3px; padding: 4px 6px; animation: emote 1.8s var(--spring) both; }
+.emote::after { content: ''; position: absolute; left: 6px; bottom: -8px; border: 4px solid transparent; border-top-color: #fff; }
+
+/* Idle life: occasional hop while strolling */
+.stage-pet.is-walking { animation: stroll 14s ease-in-out infinite, hop 7s ease-in-out infinite; }
+
+/* Compact companion with personality up front */
+.companion { padding: 16px; }
+.companion__head { margin-bottom: 10px; }
+.companion__id { display: grid; gap: 6px; justify-items: start; }
+.companion__id strong { font-family: var(--pixel); font-size: 12px; }
+.companion .mood { margin-left: 0; font-size: 8px; padding: 4px 8px; }
+.trait { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 10px; border-radius: 6px; background: rgba(255, 184, 77, 0.06); border: 1px dashed rgba(255, 184, 77, 0.3); }
+.trait__tag { font-family: var(--pixel); font-size: 8px; color: var(--gold); white-space: nowrap; }
+.trait__desc { font-size: 13px; color: #c9d4c4; }
+.chat { gap: 6px; }
+.bubble { padding: 10px 12px; }
+.bubble span { margin-top: 4px; }
+p.bubble--old { margin: 0; padding: 4px 2px 0 14px; font-size: 13px; color: var(--muted); background: none; border: none; opacity: 0.8; }
+p.bubble--old::before { content: '↳ '; color: var(--line-hi); }
+
+/* The Haunting: a special game event, not an info card */
+.event {
+  position: relative; overflow: hidden; padding: 0 0 18px; border-radius: 16px;
+  background: linear-gradient(180deg, #0d1a11, #0a120c);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 4px rgba(255, 184, 77, 0.08), 0 0 40px rgba(92, 242, 142, 0.12), 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+.event::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px); }
+.event__banner { display: grid; gap: 6px; padding: 14px 18px; background: linear-gradient(90deg, rgba(255, 184, 77, 0.18), rgba(255, 184, 77, 0.02)); border-bottom: 2px solid rgba(255, 184, 77, 0.35); }
+.event__tag { font-family: var(--pixel); font-size: 8px; color: #120c00; background: var(--gold); justify-self: start; padding: 4px 8px; border-radius: 2px; animation: blink 1.6s steps(1) infinite; }
+.event__title { font-family: var(--pixel); font-size: 17px; color: var(--accent); text-shadow: 0 0 12px rgba(92, 242, 142, 0.6); }
+.event__lead { padding: 14px 18px 0; margin: 0; color: #d7e2d1; font-size: 14px; }
+.event .lanterns { padding: 0 18px; }
+.event__progress { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 4px 18px 0; font-family: var(--pixel); font-size: 8px; color: var(--muted); }
+.event__bar { height: 10px; border-radius: 2px; background: #050805; border: 1px solid var(--line-hi); overflow: hidden; }
+.event__bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--gold) 0 10px, #e9a23a 10px 12px); transition: width 0.6s var(--ease); }
+.event__foot { margin: 10px 18px 0; font-size: 13px; color: var(--gold); }
+.lantern.is-lit { border-color: var(--gold); background: rgba(255, 184, 77, 0.08); }
+.lantern.is-lit .lantern__label { color: var(--gold); }
+
+/* Missions: coin fly-up on completion, amber call-to-action */
+.coinfly { position: absolute; right: 120px; top: 8px; display: inline-flex; align-items: center; gap: 6px; font-family: var(--pixel); font-size: 11px; color: var(--gold); text-shadow: 0 0 8px rgba(255, 184, 77, 0.8); pointer-events: none; animation: coinfly 0.9s var(--ease) forwards; }
+.habit__state { color: var(--gold); }
+.quests .habit--sel { border-color: rgba(92, 242, 142, 0.5); }
+.quests .habit:not(.habit--done) .reward { animation: reward-pulse 2.4s ease-in-out infinite; }
+
+/* More amber for rewards and achievements; fewer borders */
+.tile strong { color: var(--gold); text-shadow: 0 0 10px rgba(255, 184, 77, 0.35); }
+.streak { color: var(--gold); }
+.attrs { border-color: transparent; }
+.cal--2 { background: var(--gold); }
+.panel h3 { color: #c9d4c4; }
+
+@keyframes mote { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 0.8; } 80% { opacity: 0.6; } 100% { opacity: 0; transform: translate(14px, -70px); } }
+@keyframes flutter { 0% { left: -6%; transform: translateY(0); } 25% { transform: translateY(-24px); } 50% { left: 55%; transform: translateY(10px); } 75% { transform: translateY(-18px); } 100% { left: 106%; transform: translateY(0); } }
+@keyframes emote { 0% { opacity: 0; transform: translateY(6px) scale(0.6); } 15% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes hop { 0%, 88%, 100% { translate: 0 0; } 92% { translate: 0 -14px; } 96% { translate: 0 0; } }
+@keyframes coinfly { 0% { opacity: 0; transform: translateY(8px) scale(0.8); } 25% { opacity: 1; transform: translateY(-4px) scale(1.1); } 100% { opacity: 0; transform: translateY(-34px); } }
+@keyframes reward-pulse { 50% { box-shadow: 0 0 12px rgba(255, 184, 77, 0.35); } }

@@ -176,6 +176,28 @@ export function Scene({
         </>
       )}
 
+      {/* ---------- ambient life: motes / fireflies, butterflies ---------- */}
+      <div className={`motes ${night || ghost ? 'motes--glow' : ''}`} aria-hidden="true">
+        {Array.from({ length: 12 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: `${(i * 41 + 7) % 96}%`,
+              bottom: `${10 + ((i * 23) % 55)}%`,
+              animationDelay: `${(i % 6) * -1.3}s`,
+              animationDuration: `${7 + (i % 5)}s`,
+            }}
+          />
+        ))}
+      </div>
+      {!ghost && !night && !indoor && (
+        <div className="butterflies" aria-hidden="true">
+          {[0, 1].map((i) => (
+            <Art key={i} rows={['#.#', '.#.', '#.#']} pal={{ '#': i ? '#f29ac0' : '#f5d28b' }} size={5} className={`butterfly b${i}`} />
+          ))}
+        </div>
+      )}
+
       {/* ---------- weather & season ---------- */}
       {(snow || rain) && !ghost && (
         <div className={`weather ${snow ? 'weather--snow' : 'weather--rain'}`} aria-hidden="true">

@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import type { PetState } from '../engine';
 import { Icon } from './icons';
-import { Pet, expressionOf } from './Pet';
+import { Pet, expressionOf, type Expression } from './Pet';
 import { Scene } from './Scene';
 import { HabitIcon, PixelSprite } from './sprites';
 import { sfx } from './sound';
@@ -16,9 +17,26 @@ const MOOD_LABEL: Record<string, string> = {
   spooky: 'Spooky',
 };
 
+const PERSONALITY: Record<string, { title: string; desc: string }> = {
+  cheerful: { title: 'Cheerful', desc: 'You show up most days. It notices.' },
+  curious: { title: 'Curious', desc: 'Still figuring you out. Keep going.' },
+  sassy: { title: 'Sassy', desc: 'A little cheeky about skipped days.' },
+};
+
+// Little emote shown above the pet now and then (pixel glyphs drawn on the LCD).
+const EMOTES: Partial<Record<Expression, string[]>> = {
+  happy: ['♥', '♪', '!'],
+  excited: ['!!', '★'],
+  celebrate: ['★', '♥'],
+  hungry: ['?', '...'],
+  sick: ['...'],
+  sleeping: ['z'],
+  ghost: ['...', 'boo'],
+  recovering: ['!', '♥'],
+};
+
 function localHour(now: number): number {
-  const d = new Date(now + tzOffsetMinutes() * 60_000);
-  return d.getUTCHours();
+  return new Date(now + tzOffsetMinutes() * 60_000).getUTCHours();
 }
 function localMonth(now: number): number {
   return new Date(now + tzOffsetMinutes() * 60_000).getUTCMonth();
@@ -29,16 +47,44 @@ const ago = (at: number) => {
   return s < 10 ? 'Just now' : s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
 };
 
+function useEmote(expr: Expression): string | null {
+  const [emote, setEmote] = useState<string | null>(null);
+  useEffect(() => {
+    const list = EMOTES[expr];
+    if (!list) return;
+    let i = 0;
+    const show = () => {
+      setEmote(list[i % list.length]!);
+      i++;
+      window.setTimeout(() => setEmote(null), 1800);
+    };
+    const first = window.setTimeout(show, expr === 'excited' || expr === 'celebrate' ? 50 : 1500);
+    const id = window.setInterval(show, 7000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [expr]);
+  return emote;
+}
+
 export function Home({ c, save }: { c: PetController; save: SaveData }) {
   const { state, pet, memory } = c;
   const ghost = !state.alive;
   const expr = expressionOf(state, c.reaction);
   const walking = expr === 'happy';
   const doneCount = c.habits.filter((h) => c.checked.has(h.id)).length;
+  const [sel, setSel] = useState(0);
+  const selected = c.habits[Math.min(sel, c.habits.length - 1)]!;
+  const emote = useEmote(expr);
 
   const onObject = (what: string) => {
     c.poke();
     if (what === 'ball') sfx.move();
+  };
+  const move = (d: number) => {
+    sfx.move();
+    setSel((s) => (s + d + c.habits.length) % c.habits.length);
   };
 
   return (
@@ -46,57 +92,81 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
       <section className={`sanctuary handheld ${ghost ? 'handheld--ghost' : ''}`} aria-label="Pet sanctuary">
         <div className="handheld__top" aria-hidden="true">
           <span className="handheld__screw" />
-          <span className="handheld__label">HAUNT·A·GOTCHI <em>ARCADE EDITION</em></span>
+          <span className="handheld__label">
+            HAUNT·A·GOTCHI <em>ARCADE EDITION</em>
+          </span>
           <span className={`handheld__led ${ghost ? 'is-ghost' : ''}`} />
           <span className="handheld__screw" />
         </div>
         <div className="handheld__screen">
-        <Scene
-          scene={save.shop.scene}
-          ghost={ghost}
-          hour={localHour(c.now)}
-          month={localMonth(c.now)}
-          daySeed={memory.today}
-          onObject={onObject}
-        >
-          <button className={`stage-pet ${walking ? 'is-walking' : ''}`} onClick={c.poke} aria-label={`Pet ${pet.name}`}>
-            <Pet state={state} reaction={c.reaction} name={pet.name} size={9} accessory={save.shop.accessory} />
-          </button>
-        </Scene>
-        <div className="sanctuary__hud">
-          <div className="nameplate">
-            <strong>{pet.name}</strong>
-            <span>
-              {ghost ? 'Ghost' : `Day ${memory.daysTogether + 1}`} · {memory.personality}
-            </span>
+          <Scene
+            scene={save.shop.scene}
+            ghost={ghost}
+            hour={localHour(c.now)}
+            month={localMonth(c.now)}
+            daySeed={memory.today}
+            onObject={onObject}
+          >
+            <button className={`stage-pet ${walking ? 'is-walking' : ''}`} onClick={c.poke} aria-label={`Pet ${pet.name}`}>
+              {emote && (
+                <span className="emote" key={emote + expr} aria-hidden="true">
+                  {emote}
+                </span>
+              )}
+              <Pet state={state} reaction={c.reaction} name={pet.name} size={9} accessory={save.shop.accessory} />
+            </button>
+          </Scene>
+          <div className="sanctuary__hud">
+            <div className="nameplate">
+              <strong>{pet.name}</strong>
+              <span>
+                {ghost ? 'Ghost' : `Day ${memory.daysTogether + 1}`} · {memory.personality}
+              </span>
+            </div>
+            {state.paused && <span className="hud-chip">Vacation mode</span>}
+            {ghost && <span className="hud-chip hud-chip--ghost">Lanterns {state.streak.currentStreak}/3</span>}
           </div>
-          {state.paused && <span className="hud-chip">Vacation mode</span>}
-          {ghost && <span className="hud-chip hud-chip--ghost">Lanterns {state.streak.currentStreak}/3</span>}
+          <div className="lcd-ticker" aria-live="polite">
+            <span>{'>'}</span> {selected.label.toUpperCase()} {c.checked.has(selected.id) ? '· DONE' : `· +${COINS_PER_CHECKIN}`}
+          </div>
         </div>
-        </div>
-        <div className="handheld__bottom" aria-hidden="true">
-          <span>{"< > LOOK AROUND"}</span>
-          <span className="handheld__grille">
-            {Array.from({ length: 5 }, (_, i) => (
+        <div className="handheld__controls">
+          <span className="handheld__grille" aria-hidden="true">
+            {Array.from({ length: 12 }, (_, i) => (
               <i key={i} />
             ))}
           </span>
-          <span>TAP PET</span>
+          <div className="pad">
+            <button className="pad__btn" onClick={() => move(-1)} aria-label="Previous mission">
+              <span aria-hidden="true">A</span>
+            </button>
+            <button
+              className="pad__btn pad__btn--main"
+              onClick={() => c.toggleHabit(selected)}
+              aria-label={c.checked.has(selected.id) ? `Undo ${selected.label}` : `Complete ${selected.label}`}
+            >
+              <span aria-hidden="true">B</span>
+            </button>
+            <button className="pad__btn" onClick={() => move(1)} aria-label="Next mission">
+              <span aria-hidden="true">C</span>
+            </button>
+          </div>
+          <span className="handheld__hint" aria-hidden="true">
+            A/C SELECT · B COMPLETE
+          </span>
         </div>
       </section>
 
       <div className="home__side">
         <Companion c={c} />
-        {ghost ? <Lanterns c={c} /> : <Attributes state={state} />}
+        {ghost ? <HauntingEvent c={c} /> : <Attributes state={state} />}
       </div>
 
-      <section className="panel quests" aria-label="Daily quests">
+      <section className="panel quests" aria-label="Daily missions">
         <div className="quests__head">
           <div>
-            <p className="eyebrow">Daily quests</p>
-            <h2>
-              {doneCount === c.habits.length ? 'All quests complete!' : `${doneCount} of ${c.habits.length} done today`}
-            </h2>
+            <p className="eyebrow">Daily missions</p>
+            <h2>{doneCount === c.habits.length ? 'All missions clear!' : `${doneCount} of ${c.habits.length} clear today`}</h2>
           </div>
           <div className="quest-dots" aria-hidden="true">
             {c.habits.map((h) => (
@@ -105,15 +175,15 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
           </div>
         </div>
         <ul className="habits">
-          {c.habits.map((h) => {
+          {c.habits.map((h, i) => {
             const done = c.checked.has(h.id);
             return (
               <li key={h.id}>
                 <button
-                  className={`habit ${done ? 'habit--done' : ''} ${c.burst === h.id ? 'habit--burst' : ''}`}
+                  className={`habit ${done ? 'habit--done' : ''} ${c.burst === h.id ? 'habit--burst' : ''} ${i === sel ? 'habit--sel' : ''}`}
                   aria-pressed={done}
-                  aria-label={done ? `${h.label}: done. Click to undo.` : `Complete quest ${h.label}`}
-                  onClick={() => c.toggleHabit(h)}
+                  aria-label={done ? `${h.label}: done. Click to undo.` : `Complete mission ${h.label}`}
+                  onClick={() => (setSel(i), c.toggleHabit(h))}
                 >
                   <span className="habit__icon">
                     <HabitIcon habitId={h.id} size={3} />
@@ -137,15 +207,20 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
                         </span>
                       </>
                     ) : (
-                      'Complete'
+                      'Start'
                     )}
                   </span>
                   {c.burst === h.id && (
-                    <span className="burst" aria-hidden="true">
-                      {Array.from({ length: 10 }, (_, k) => (
-                        <i key={k} style={{ '--k': k } as React.CSSProperties} />
-                      ))}
-                    </span>
+                    <>
+                      <span className="burst" aria-hidden="true">
+                        {Array.from({ length: 10 }, (_, k) => (
+                          <i key={k} style={{ '--k': k } as React.CSSProperties} />
+                        ))}
+                      </span>
+                      <span className="coinfly" aria-hidden="true">
+                        <span className="coin" /> +{COINS_PER_CHECKIN}
+                      </span>
+                    </>
                   )}
                 </button>
               </li>
@@ -158,42 +233,46 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
 }
 
 function Companion({ c }: { c: PetController }) {
-  const [latest, ...older] = c.chat;
+  const [latest, previous] = c.chat;
   const ghost = !c.state.alive;
+  const p = PERSONALITY[c.memory.personality]!;
   return (
     <section className={`panel companion ${ghost ? 'companion--ghost' : ''}`} aria-label={`${c.pet.name} says`}>
       <header className="companion__head">
         <span className="companion__avatar">
           <PixelSprite name={ghost ? 'ghost' : 'happy'} size={3} label="" />
         </span>
-        <div>
+        <div className="companion__id">
           <strong>{c.pet.name}</strong>
-          <span className="companion__sub">Your companion</span>
+          <span className={`mood mood--${c.line.mood}`}>{MOOD_LABEL[c.line.mood]}</span>
         </div>
-        <span className={`mood mood--${c.line.mood}`}>{MOOD_LABEL[c.line.mood]}</span>
       </header>
+      <div className="trait">
+        <span className="trait__tag">{p.title}</span>
+        <span className="trait__desc">{p.desc}</span>
+      </div>
       <div className="chat" aria-live="polite">
         {latest && (
           <div className="bubble bubble--new" key={latest.at}>
             <p>{latest.message}</p>
-            <span>{c.pet.name} · {ago(latest.at)}</span>
+            <span>{ago(latest.at)}</span>
           </div>
         )}
-        {older.slice(0, 2).map((l) => (
-          <div className="bubble bubble--old" key={l.at}>
-            <p>{l.message}</p>
-          </div>
-        ))}
+        {previous && (
+          <p className="bubble--old" key={previous.at}>
+            {previous.message}
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
 const ATTRS = [
-  { key: 'health', label: 'Health', color: 'var(--c-health)', icon: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'] },
-  { key: 'hunger', label: 'Food', color: 'var(--c-food)', icon: ['...##..', '..####.', '..####.', '..###..', '.#.....', '#......'] },
-  { key: 'happiness', label: 'Joy', color: 'var(--c-joy)', icon: ['.#####.', '#.#.#.#', '#######', '#.###.#', '##...##', '.#####.'] },
-  { key: 'energy', label: 'Energy', color: 'var(--c-energy)', icon: ['...##..', '..##...', '.#####.', '...##..', '..##...', '.##....'] },
+  { key: 'health', label: 'Health', icon: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'] },
+  { key: 'hunger', label: 'Food', icon: ['...##..', '..####.', '..####.', '..###..', '.#.....', '#......'] },
+  { key: 'happiness', label: 'Joy', icon: ['.#####.', '#.#.#.#', '#######', '#.###.#', '##...##', '.#####.'] },
+  { key: 'energy', label: 'Energy', icon: ['...##..', '..##...', '.#####.', '...##..', '..##...', '.##....'] },
 ] as const;
 
 function Attributes({ state }: { state: PetState }) {
@@ -203,7 +282,7 @@ function Attributes({ state }: { state: PetState }) {
         const v = Math.round(state.stats[a.key]);
         const filled = Math.round(v / 10);
         return (
-          <div key={a.key} className={`attr ${v < 30 ? 'attr--low' : ''}`} style={{ '--attr': a.color } as React.CSSProperties}>
+          <div key={a.key} className={`attr ${v < 30 ? 'attr--low' : ''}`}>
             <svg className="attr__icon" viewBox="0 0 7 6" width={21} height={18} shapeRendering="crispEdges" aria-hidden="true">
               {a.icon.flatMap((row, y) =>
                 [...row].map((ch, x) => (ch === '#' ? <rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} /> : null)),
@@ -224,16 +303,18 @@ function Attributes({ state }: { state: PetState }) {
   );
 }
 
-function Lanterns({ c }: { c: PetController }) {
+function HauntingEvent({ c }: { c: PetController }) {
   const n = c.state.streak.currentStreak;
   const doneCount = c.habits.filter((h) => c.checked.has(h.id)).length;
   return (
-    <section className="panel ghost-card">
-      <p className="eyebrow eyebrow--ghost">Haunted</p>
-      <h2>{c.pet.name} is a ghost, and remembers you</h2>
-      <p className="lead">
-        Finish <strong>every quest</strong> on 3 days in a row. Each full day lights a lantern. After the third,{' '}
-        {c.pet.name} comes back at midnight.
+    <section className="event" aria-label="Special event: the haunting">
+      <div className="event__banner">
+        <span className="event__tag">Special event</span>
+        <span className="event__title">The Haunting</span>
+      </div>
+      <p className="event__lead">
+        {c.pet.name} has become a ghost but still remembers you. Clear <strong>every mission</strong> on 3 days in a row
+        to light all three lanterns and bring {c.pet.name} back.
       </p>
       <div className="lanterns" role="img" aria-label={`${n} of 3 lanterns lit`}>
         {[0, 1, 2].map((i) => (
@@ -243,8 +324,17 @@ function Lanterns({ c }: { c: PetController }) {
           </div>
         ))}
       </div>
-      <p className="muted">
-        Today: {doneCount}/{c.habits.length} quests{doneCount === c.habits.length ? ', so this day will count at midnight.' : '.'}
+      <div className="event__progress">
+        <span>Today</span>
+        <div className="event__bar">
+          <i style={{ width: `${(doneCount / Math.max(1, c.habits.length)) * 100}%` }} />
+        </div>
+        <span>
+          {doneCount}/{c.habits.length}
+        </span>
+      </div>
+      <p className="event__foot">
+        {doneCount === c.habits.length ? 'Today counts! The lantern lights at midnight.' : 'Reward: your pet returns, plus 50 coins.'}
       </p>
     </section>
   );
