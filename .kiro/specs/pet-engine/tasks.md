@@ -2,11 +2,11 @@
 
 ## Overview
 
-Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, following the layered pipeline from the design: shared types and public constants → day calendar → decay math → validator → chronological fold → public `computePetState` API. Each implementation step is followed by fast-check property tests and example-based unit tests, using the 19 correctness properties from the design. The project is scaffolded from scratch (Vite + React + TypeScript + Vitest + fast-check), and the engine has no dependency on React, the DOM, or the wall clock.
+Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, following the layered pipeline from the design: shared types and public constants → day calendar → decay math → test generators → validator → chronological fold → public `computePetState` API. Each implementation step is followed by fast-check property tests and example-based unit tests, using the 19 correctness properties from the design. The project is scaffolded from scratch (Vite + React + TypeScript + Vitest + fast-check), and the engine has no dependency on React, the DOM, or the wall clock.
 
 ## Tasks
 
-- [ ] 1. Scaffold project and set up the test infrastructure
+- [x] 1. Scaffold project and set up the test infrastructure
   - Create `package.json` (Vite React-TS template, plus `fast-check` and `vitest` devDependencies), `tsconfig.json` (strict mode), `vitest.config.ts`, and `.gitignore`
   - Add `test` script running `vitest --run` (never watch mode)
   - Create minimal `src/` entry placeholder so the TypeScript build passes
@@ -35,22 +35,23 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - Integration must be exact so t0→t2 equals t0→t1 then t1→t2 for any split point
     - _Requirements: 4.1, 4.3, 4.4, 2.2_
   - [ ] 4.2 Write property tests for decay
-    - **Property 7: Decay decomposition** — fold t0→t1 then t1→t2 equals one fold t0→t2 (test the internal `advance`/continuation function)
-    - **Validates: Requirements 4.3, 9.3**
-    - **Property 8: Health decay gating** — health never decreases while alive, unpaused, and hunger > 0 and happiness > 0 throughout the interval
+    - **Property 8: Health decay gating** — test directly on the decay functions with arbitrary starting stats: health never decreases over an interval in which hunger > 0 and happiness > 0 throughout
     - **Validates: Requirements 4.4**
-    - **Property 9: Gentle decay (72-hour guarantee)** — from a log with only PetCreated, alive and health > 0 for every query in the first 72 hours
-    - **Validates: Requirements 4.5**
 
-- [ ] 5. Implement event log validator
-  - [ ] 5.1 Create `src/engine/validate.ts`: structural pass (known types, numeric ts, chronological order, PetCreated first) and semantic pass (habit set size 1–3 at every step, no duplicate active check-in per habit/day, check-ins only for active habits, reversal references known check-in, query-time truncation `ts <= queryTime`)
+- [ ] 5. Build the fast-check generators
+  - [ ] 5.1 Create `src/engine/__tests__/generators.ts`: `arbHabitId`, `arbCheckInId`, `arbTzOffset` ([-720, 840]), `arbTs` (bounded ~30-day window), `arbValidLog` (stateful chronological generator valid by construction), `arbValidLogGhost`, `arbMalformedLog`, `arbFutureEvents`, `arbPauseInterval`
+    - `arbValidLog` tracks the same invariants the validator enforces (habit sizes, active check-ins per day, active habits per timestamp)
+    - _Requirements: 9.1, 9.2_
+
+- [ ] 6. Implement event log validator
+  - [ ] 6.1 Create `src/engine/validate.ts`: structural pass (known types, numeric ts, chronological order, PetCreated first) and semantic pass (habit set size 1–3 at every step, no duplicate active check-in per habit/day, check-ins only for active habits, reversal references known check-in, query-time truncation `ts <= queryTime`)
     - Redundant reversals, redundant Pause, redundant Resume are idempotent no-ops, not errors
     - Return normalized truncated log or `EngineError` with event index and reason
     - _Requirements: 8.4, 3.2, 3.6, 10.5, 10.7, 1.6_
-  - [ ] 5.2 Write unit tests for the validator
-    - One example per error row in the design's Error Handling table, asserting reason string and event index; redundant pause/resume/reversal accepted with no state change
+  - [ ] 6.2 Write unit tests for the validator
+    - One example per error row in the design's Error Handling table, asserting reason string and event index; redundant pause/resume/reversal accepted
     - _Requirements: 8.4, 5.5, 5.6, 3.4_
-  - [ ] 5.3 Write property tests for validation
+  - [ ] 6.3 Write property tests for validation
     - **Property 6: Check-in validation** — duplicate active check-in per habit/day rejected; check-in for inactive habit rejected; pre-PetCreated events rejected
     - **Validates: Requirements 3.2, 3.6, 10.7**
     - **Property 19: Malformed log rejection** — out-of-order timestamps, unknown type, missing ts, pre-PetCreated event all yield descriptive `EngineError`, never a `PetState`
@@ -58,15 +59,14 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     - **Property 15: Habit set size invariant** — active set size in [1, 3] at every query; validator rejects HabitAdded beyond 3 and HabitRemoved below 1
     - **Validates: Requirements 10.2, 10.3, 10.5, 9.5**
 
-- [ ] 6. Build the fast-check generators
-  - [ ] 6.1 Create `src/engine/__tests__/generators.ts`: `arbHabitId`, `arbCheckInId`, `arbTzOffset` ([-720, 840]), `arbTs` (bounded ~30-day window), `arbValidLog` (stateful chronological generator valid by construction), `arbValidLogGhost`, `arbMalformedLog`, `arbFutureEvents`, `arbPauseInterval`
-    - `arbValidLog` tracks the same invariants the validator enforces (habit sizes, active check-ins per day, active habits per timestamp)
-    - _Requirements: 9.1, 9.2_
-
 - [ ] 7. Implement the chronological fold and state machine
-  - [ ] 7.1 Create `src/engine/fold.ts`: `FoldState` accumulator (ts, un-clamped stats, habit activation intervals, active/reversed check-ins, pause, ghost, streak, resurrected) and the timeline walk merging event timestamps, local midnights, and stat-zero crossings; decay applied only while alive and unpaused; ghost at health 0 freezes stats; day/streak evaluation at each midnight with union-semantics day habit sets, neutral paused days, streak only on days strictly after ghost-entry day; resurrection at 3 consecutive full-habit days restoring `RESURRECTION_BASELINE`; export the internal continuation function for Property 7
+  - [ ] 7.1 Create `src/engine/fold.ts`: `FoldState` accumulator (ts, un-clamped stats, habit activation intervals, active/reversed check-ins, pause, ghost, streak, resurrected) and the timeline walk merging event timestamps, local midnights, and stat-zero crossings; decay applied only while alive and unpaused; ghost at health 0 freezes stats; check-ins while ghost change no stats; day/streak evaluation at each midnight with union-semantics day habit sets, neutral paused days (a day overlapping a pause is neutral unless it is a Full_Habit_Day), streak only on days strictly after ghost-entry day; resurrection at 3 consecutive full-habit days restoring `RESURRECTION_BASELINE`; export the internal continuation function for Property 7
     - _Requirements: 4.1, 5.1–5.6, 6.1–6.5, 7.1–7.5, 3.4_
-  - [ ] 7.2 Write property tests for ghost, pause, and streak behavior
+  - [ ] 7.2 Write property tests for decay over the fold, ghost, pause, and streak behavior
+    - **Property 7: Decay decomposition** — fold t0→t1 then continue from the t1 state to t2 equals one fold t0→t2 (test the exported continuation function)
+    - **Validates: Requirements 4.3, 9.3**
+    - **Property 9: Gentle decay (72-hour guarantee)** — from a log with only PetCreated, alive and health > 0 for every query in the first 72 hours
+    - **Validates: Requirements 4.5**
     - **Property 10: Pause idempotence and freezing** — redundant Pause/Resume change nothing; stats(T) equal stats(pause start) for T inside the interval
     - **Validates: Requirements 5.2, 5.4, 5.5, 5.6**
     - **Property 11: Ghost stat freeze** — stats(t1) equal stats(t2) between ghost entry and resurrection; check-ins while ghost leave all four stats unchanged
@@ -109,17 +109,15 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 10. Integrate with the React app boundary
-  - [ ] 10.1 Create a thin `src/App.tsx` (or equivalent) that imports the engine module so the Vite build compiles, plus a smoke test asserting the module imports with no DOM usage inside the engine
+  - [ ] 10.1 Create a thin `src/App.tsx` that imports the engine module so the Vite build compiles, plus a smoke test asserting the engine module imports with no DOM usage
     - _Requirements: 8.3_
-  - [ ] 10.2 Write a smoke test that TypeScript compiles the engine cleanly under `strict`
-    - _Requirements: 8.3, 2.4_
 
 - [ ] 11. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
-- Tasks marked with `*` are optional and can be skipped for faster MVP — here all property/unit test sub-tasks are required because Requirement 9 mandates the fast-check suite; none are marked optional
+- All property/unit test sub-tasks are required because Requirement 9 mandates the fast-check suite; none are optional
 - Each task references specific requirements for traceability; properties reference their design property numbers
 - Run tests with `vitest --run` only (never watch mode)
 - Property tests use `fc.assert(prop, { numRuns: 100 })` minimum, 200 for streak/resurrection properties 12–14
@@ -133,17 +131,20 @@ Build the pet engine as a pure, UI-free TypeScript module in `src/engine/`, foll
     { "id": 1, "tasks": ["2.1", "2.2", "2.3"] },
     { "id": 2, "tasks": ["3.1"] },
     { "id": 3, "tasks": ["3.2", "4.1"] },
-    { "id": 4, "tasks": ["4.2"] },
-    { "id": 5, "tasks": ["5.1"] },
-    { "id": 6, "tasks": ["5.2", "5.3"] },
-    { "id": 7, "tasks": ["6.1"] },
-    { "id": 8, "tasks": ["7.1"] },
-    { "id": 9, "tasks": ["7.2", "7.3"] },
-    { "id": 10, "tasks": ["8.1"] },
-    { "id": 11, "tasks": ["8.2", "8.3"] },
-    { "id": 12, "tasks": ["9"] },
-    { "id": 13, "tasks": ["10.1", "10.2"] },
-    { "id": 14, "tasks": ["11"] }
+    { "id": 4, "tasks": ["4.2", "5.1"] },
+    { "id": 5, "tasks": ["6.1"] },
+    { "id": 6, "tasks": ["6.2", "6.3"] },
+    { "id": 7, "tasks": ["7.1"] },
+    { "id": 8, "tasks": ["7.2", "7.3"] },
+    { "id": 9, "tasks": ["8.1"] },
+    { "id": 10, "tasks": ["8.2", "8.3"] },
+    { "id": 11, "tasks": ["9"] },
+    { "id": 12, "tasks": ["10.1"] },
+    { "id": 13, "tasks": ["11"] }
   ]
 }
 ```
+
+## Change Log
+
+- 2026-12-02: Reordered — generators (now task 5) moved before validator tests; Properties 7 & 9 moved from decay tests into fold tests (they depend on the fold and generators); Property 8 tested directly on decay functions; removed redundant TypeScript-compile smoke test (old 10.2); added ghost check-in and partial-pause rules to fold task.
