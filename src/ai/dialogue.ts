@@ -1,18 +1,21 @@
-// Deterministic template dialogue (the fallback voice, and the default until
-// the Gemini voice is connected). Follows .kiro/steering/pet-voice.md:
-// short, kind, and only about real events from the log.
+// Deterministic template dialogue: the pet's voice until (and whenever) the
+// Gemini voice is unavailable. Follows .kiro/steering/pet-voice.md: short,
+// kind, and ONLY about real facts derived from the event log (see Memory).
+// Personality comes from consistency over time; it never changes game state.
 
 import type { PetState } from '../engine';
-import type { HabitDef } from '../ui/store';
+import type { HabitDef, Memory } from '../ui/store';
+
+export type VoiceEvent = 'checkin' | 'allDone' | 'undo' | 'pause' | 'resume' | 'hatch' | 'milestone' | 'resurrected' | 'poke' | null;
 
 export interface VoiceContext {
   name: string;
   state: PetState;
   habits: HabitDef[];
-  checkedToday: string[]; // habit ids
-  totalCheckIns: number;
-  lastEvent: 'checkin' | 'undo' | 'pause' | 'resume' | 'hatch' | null;
-  lastHabitId: string | null;
+  checkedToday: string[];
+  memory: Memory;
+  event: VoiceEvent;
+  eventHabitId: string | null;
 }
 
 export interface VoiceLine {
@@ -21,70 +24,105 @@ export interface VoiceLine {
 }
 
 const pick = <T,>(arr: T[], seed: number): T => arr[Math.abs(seed) % arr.length]!;
+const lower = (s: string) => s.toLowerCase();
 
 export function templateLine(c: VoiceContext): VoiceLine {
-  const seed = c.totalCheckIns + c.checkedToday.length * 7 + Math.floor(c.state.asOf / 3_600_000);
-  const habit = c.habits.find((h) => h.id === c.lastHabitId);
+  const m = c.memory;
+  const seed = m.totalCheckIns * 3 + c.checkedToday.length * 7 + Math.floor(c.state.asOf / 3_600_000);
+  const label = (id: string | null) => c.habits.find((h) => h.id === id)?.label ?? 'that';
   const remaining = c.habits.filter((h) => !c.checkedToday.includes(h.id));
+  const fav = m.favoriteHabitId ? label(m.favoriteHabitId) : null;
   const { stats, streak } = c.state;
+  const sassy = m.personality === 'sassy';
 
+  // ---- Ghost: remembers its previous life ----
   if (!c.state.alive) {
     const n = streak.currentStreak;
-    if (n === 0)
+    if (c.event === 'milestone')
+      return { mood: 'hopeful', message: n >= 2 ? 'Two lanterns lit! I can almost feel my feet.' : 'A lantern lit! I feel... warmer.' };
+    if (n === 0) {
+      const memories = [
+        fav ? `I remember our ${lower(fav)} days... ${m.perHabit[m.favoriteHabitId!]} of them.` : 'I remember the day I hatched. You picked me.',
+        `${m.daysTogether} days together, and I'm still here. Boo.`,
+        'Three full days and I come back. I believe in you.',
+      ];
+      if (m.ghosted > 1) memories.push("Ghost again? I'm getting good at floating.");
+      return { mood: 'spooky', message: pick(memories, seed) };
+    }
+    return { mood: 'hopeful', message: n === 1 ? 'One good day... I can feel my toes again.' : 'Two good days! One more and I am BACK.' };
+  }
+
+  // ---- Reactions to what just happened ----
+  switch (c.event) {
+    case 'resurrected':
       return {
-        mood: 'spooky',
-        message: pick(
-          [
-            'Boo... I remember when we used to do this together.',
-            "I've been waiting for you. Three good days. That's all.",
-            'The screen feels cold. Bring me back?',
-          ],
-          seed,
-        ),
+        mood: 'happy',
+        message: m.resurrected > 1 ? `Back AGAIN! Life #${m.resurrected + 1}. Let's keep it.` : "I'M ALIVE! You actually did it!",
       };
-    return {
-      mood: 'hopeful',
-      message:
-        n === 1
-          ? 'One good day... I can feel my toes again.'
-          : 'Two good days! One more and I am BACK.',
-    };
+    case 'hatch':
+      return { mood: 'happy', message: `Hi! I'm ${c.name}. You're my favorite human.` };
+    case 'undo':
+      return { mood: 'sassy', message: 'Undo? Okay. I saw nothing.' };
+    case 'pause':
+      return { mood: 'sleepy', message: "Vacation mode. I'll nap until you're back." };
+    case 'resume':
+      return { mood: 'happy', message: 'Good morning! Did you miss me?' };
+    case 'allDone':
+      return {
+        mood: 'happy',
+        message: m.fullDays > 1 ? `Every habit done. That's ${m.fullDays} perfect days!` : 'Every habit done today! I feel unstoppable.',
+      };
+    case 'checkin': {
+      const count = m.perHabit[c.eventHabitId ?? ''] ?? 1;
+      const name = label(c.eventHabitId);
+      if (count === 1) return { mood: 'happy', message: `First time "${name}"! A new flavor!` };
+      if (count % 5 === 0) return { mood: 'happy', message: `"${name}" number ${count}! I'm keeping count.` };
+      return {
+        mood: 'happy',
+        message: pick([`${name}: done! Yum.`, `${name}? You're on it. Nom.`, `That's ${count}× "${lower(name)}" now.`], seed),
+      };
+    }
+    case 'poke':
+      return {
+        mood: 'happy',
+        message: pick(['Hehe, that tickles!', `Hi! It's me, ${c.name}.`, 'Boop received.', 'Pet me again. For science.'], seed),
+      };
+    default:
+      break;
   }
 
-  if (c.lastEvent === 'hatch') return { mood: 'happy', message: `Hi! I'm ${c.name}. Let's do this.` };
-  if (c.lastEvent === 'undo') return { mood: 'sassy', message: 'Undo? Okay, I saw nothing.' };
-  if (c.lastEvent === 'pause') return { mood: 'sleepy', message: "Nap time. I'll wait right here. Zzz" };
-  if (c.lastEvent === 'resume') return { mood: 'happy', message: "I'm awake! Did you miss me?" };
-
-  if (c.lastEvent === 'checkin' && habit) {
-    if (remaining.length === 0)
-      return { mood: 'happy', message: 'All habits done today! I feel unstoppable.' };
+  // ---- Idle chatter based on condition and history ----
+  if (c.state.paused) return { mood: 'sleepy', message: 'Zzz... (paused, nothing is draining)' };
+  if (stats.health < 35)
     return {
-      mood: 'happy',
-      message: pick(
-        [`${habit.label}: done! Yum.`, `You did "${habit.label}"! I'm glowing.`, `${habit.emoji} Logged! Feed me more.`],
-        seed,
-      ),
+      mood: 'sleepy',
+      message: remaining[0] ? `Feeling wobbly... maybe "${remaining[0].label}"?` : "I'm tired, but you did everything. Tomorrow!",
     };
-  }
-
-  if (c.state.paused) return { mood: 'sleepy', message: 'Zzz... (paused, no stats are dropping)' };
-  if (stats.hunger < 25 || stats.happiness < 25)
+  if (stats.hunger < 30 || stats.happiness < 30)
     return {
       mood: 'sassy',
-      message: remaining[0]
-        ? `I'm fading a bit... maybe "${remaining[0].label}" today?`
-        : "I'm hungry, but you did everything today. Tomorrow!",
+      message: remaining[0] ? `Tummy rumbling. "${remaining[0].label}" sounds tasty.` : 'Hungry, but proud. See you tomorrow.',
     };
-  if (stats.energy < 30) return { mood: 'sleepy', message: 'So... sleepy... still here though.' };
-  if (remaining.length === 0) return { mood: 'happy', message: 'Everything done today. Proud of us.' };
+  if (stats.energy < 25) return { mood: 'sleepy', message: 'So... sleepy... still here though.' };
+  if (remaining.length === 0) return { mood: 'happy', message: 'All done today. Proud of us.' };
+  if (m.missedYesterday.length > 0 && c.checkedToday.length === 0)
+    return {
+      mood: sassy ? 'sassy' : 'happy',
+      message: sassy
+        ? `We skipped "${label(m.missedYesterday[0]!)}" yesterday. Today?`
+        : `Yesterday was quiet. Fresh start? "${label(m.missedYesterday[0]!)}"?`,
+    };
   if (c.checkedToday.length === 0)
     return {
       mood: 'happy',
       message: pick(
-        ['New day! What are we doing first?', `${remaining[0]!.emoji} ${remaining[0]!.label} first?`, 'I believe in you. Mostly.'],
+        [
+          m.daysTogether > 0 ? `Day ${m.daysTogether + 1} together! What first?` : 'New day! What are we doing first?',
+          fav ? `${fav} again? You're good at that one.` : `How about "${remaining[0]!.label}"?`,
+          sassy ? 'I believe in you. Mostly.' : 'I believe in you!',
+        ],
         seed,
       ),
     };
-  return { mood: 'happy', message: `${remaining.length} to go today. We've got this.` };
+  return { mood: 'happy', message: `${remaining.length} more to go. We've got this.` };
 }

@@ -1,7 +1,7 @@
 // UI-side persistence and helpers. The engine stays pure; this layer owns
 // the wall clock, localStorage, and the demo "time machine" offset.
 
-import type { PetEvent, PetState, Stats } from '../engine';
+import type { PetEvent, Stats } from '../engine';
 
 export interface HabitDef {
   id: string;
@@ -13,6 +13,59 @@ export interface Pet {
   name: string;
   habits: HabitDef[];
   log: PetEvent[];
+  /** UI-observed life milestones (older saves may not have this). */
+  lives?: { ghosted: number; resurrected: number };
+}
+
+/** Facts the pet "remembers", derived only from the real event log. */
+export interface Memory {
+  daysTogether: number;
+  totalCheckIns: number;
+  perHabit: Record<string, number>;
+  favoriteHabitId: string | null;
+  fullDays: number;
+  missedYesterday: string[]; // habit ids not done yesterday (only if pet existed all of yesterday)
+  consistency: number; // fullDays / days lived
+  personality: 'cheerful' | 'curious' | 'sassy';
+  ghosted: number;
+  resurrected: number;
+}
+
+export function buildMemory(pet: Pet, now: number, tz: number): Memory {
+  const created = pet.log[0]?.ts ?? now;
+  const reversed = new Set(pet.log.flatMap((e) => (e.type === 'Reversal' && e.ts <= now ? [e.reversesCheckInId] : [])));
+  const byDay = new Map<number, Set<string>>();
+  const perHabit: Record<string, number> = {};
+  let total = 0;
+  for (const e of pet.log) {
+    if (e.type !== 'CheckIn' || e.ts > now || reversed.has(e.id)) continue;
+    total++;
+    perHabit[e.habitId] = (perHabit[e.habitId] ?? 0) + 1;
+    const d = localDay(e.ts, tz);
+    if (!byDay.has(d)) byDay.set(d, new Set());
+    byDay.get(d)!.add(e.habitId);
+  }
+  const ids = pet.habits.map((h) => h.id);
+  const fullDays = [...byDay.values()].filter((s) => ids.every((id) => s.has(id))).length;
+  const today = localDay(now, tz);
+  const hatchDay = localDay(created, tz);
+  const daysTogether = Math.max(0, today - hatchDay);
+  const yesterday = byDay.get(today - 1) ?? new Set<string>();
+  const missedYesterday = hatchDay < today - 1 ? ids.filter((id) => !yesterday.has(id)) : [];
+  const fav = Object.entries(perHabit).sort((a, b) => b[1] - a[1])[0];
+  const consistency = fullDays / Math.max(1, daysTogether + 1);
+  return {
+    daysTogether,
+    totalCheckIns: total,
+    perHabit,
+    favoriteHabitId: fav ? fav[0] : null,
+    fullDays,
+    missedYesterday,
+    consistency,
+    personality: consistency >= 0.6 ? 'cheerful' : consistency >= 0.3 ? 'curious' : 'sassy',
+    ghosted: pet.lives?.ghosted ?? 0,
+    resurrected: pet.lives?.resurrected ?? 0,
+  };
 }
 
 export interface Grave {
@@ -29,6 +82,7 @@ export interface SaveData {
   pet: Pet | null;
   graveyard: Grave[];
   sound: boolean;
+  music: boolean;
   timeOffsetMs: number;
 }
 
@@ -46,7 +100,7 @@ export const HABIT_PRESETS: HabitDef[] = [
 ];
 
 export function loadSave(): SaveData {
-  const empty: SaveData = { pet: null, graveyard: [], sound: true, timeOffsetMs: 0 };
+  const empty: SaveData = { pet: null, graveyard: [], sound: true, music: false, timeOffsetMs: 0 };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty;
@@ -96,17 +150,6 @@ export function todaysCheckIns(log: PetEvent[], now: number, tz: number): Map<st
 export function countActiveCheckIns(log: PetEvent[]): number {
   const reversed = new Set(log.flatMap((e) => (e.type === 'Reversal' ? [e.reversesCheckInId] : [])));
   return log.filter((e) => e.type === 'CheckIn' && !reversed.has(e.id)).length;
-}
-
-export type Mood = 'happy' | 'sad' | 'sleepy' | 'paused' | 'ghost' | 'ghostHopeful';
-
-export function moodOf(state: PetState): Mood {
-  if (!state.alive) return state.streak.currentStreak > 0 ? 'ghostHopeful' : 'ghost';
-  if (state.paused) return 'paused';
-  const { hunger, happiness, energy, health } = state.stats;
-  if (Math.min(hunger, happiness, health) < 30) return 'sad';
-  if (energy < 30) return 'sleepy';
-  return 'happy';
 }
 
 export const newId = (): string =>

@@ -35,6 +35,7 @@ export function Device({
 
   return (
     <div className={`device ${ghost ? 'device--ghost' : ''}`}>
+      <div className="device__glare" aria-hidden="true" />
       <div className="device__screws" aria-hidden="true">
         <span />
         <span />
@@ -43,7 +44,10 @@ export function Device({
         HAUNT·A·GOTCHI <span className={`device__led ${ghost ? 'device__led--ghost' : ''}`} />
       </div>
       <div className="lcd" role="region" aria-label="Pet screen" aria-live="polite">
-        <div className="lcd__inner">{children}</div>
+        <div className="lcd__inner">
+          {children}
+          <div className="lcd__glass" aria-hidden="true" />
+        </div>
       </div>
       <div className="device__buttons">
         <button
