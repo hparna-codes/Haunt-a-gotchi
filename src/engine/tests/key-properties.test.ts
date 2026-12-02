@@ -110,7 +110,7 @@ describe('Property 5: reversal round-trip (Requirements 3.2, 3.4, 3.5, 9.3)', ()
           ...log,
           { type: 'CheckIn', ts: cTs, habitId: habit, id: 'cx' },
           { type: 'Reversal', ts: rTs, reversesCheckInId: 'cx' },
-          { type: 'CheckIn', ts: rTs + 1, habitId: habit, id: 'c2' },
+          { type: 'CheckIn', ts: rTs + 1, habitId: habit, id: 'recheck-1' },
         ];
         const res = computePetState(reCheckIn, rTs + 2, tzOffsetMinutes);
         expect(isEngineError(res)).toBe(false);
@@ -187,3 +187,5 @@ describe('Property 13: ghost-entry-day exclusion / resurrection needs 3 days (Re
     );
   });
 });
+
+

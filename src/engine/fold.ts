@@ -101,19 +101,27 @@ function cloneState(s: FoldState): FoldState {
 }
 
 /** Apply an event's effect at the current fold position. */
-function applyEvent(s: FoldState, ev: PetEvent, tz: number): void {
+function applyEvent(
+  s: FoldState,
+  ev: PetEvent,
+  tz: number,
+  reversedIds: ReadonlySet<string>,
+): void {
   switch (ev.type) {
     case 'CheckIn': {
+      // A reversed check-in is absent from all computations: record it
+      // already reversed and never apply its gains (Requirement 3.4).
+      const isReversed = reversedIds.has(ev.id);
       s.checkIns.push({
         id: ev.id,
         habitId: ev.habitId,
         ts: ev.ts,
         day: dayIndex(ev.ts, tz),
-        reversed: false,
+        reversed: isReversed,
       });
       // Stat gains apply only while alive and unpaused; ghost check-ins
       // only feed the streak (Requirements 5.4, 6.5).
-      if (s.alive && !s.paused) {
+      if (!isReversed && s.alive && !s.paused) {
         s.stats.hunger = Math.min(
           MAX_SCALED,
           s.stats.hunger + CHECK_IN_GAINS.hunger * SCALE,
@@ -233,6 +241,7 @@ function advance(
   events: PetEvent[],
   queryTime: number,
   tz: number,
+  reversedIds: ReadonlySet<string>,
 ): FoldState {
   const s = state;
   let i = 0;
@@ -240,7 +249,7 @@ function advance(
   // Apply any events at or before the current position.
   const flush = () => {
     while (i < events.length && events[i]!.ts <= s.ts) {
-      applyEvent(s, events[i]!, tz);
+      applyEvent(s, events[i]!, tz, reversedIds);
       i += 1;
     }
   };
@@ -312,7 +321,12 @@ export function runFold(
     checkIns: [],
     pauseSpans: [],
   };
-  return advance(s, events.slice(1), queryTime, tz);
+  const reversedIds = new Set(
+    events
+      .filter((e): e is Extract<PetEvent, { type: 'Reversal' }> => e.type === 'Reversal')
+      .map((e) => e.reversesCheckInId),
+  );
+  return advance(s, events.slice(1), queryTime, tz, reversedIds);
 }
 
 /**
@@ -326,7 +340,13 @@ export function continueFold(
   queryTime: number,
   tz: number,
 ): FoldState {
-  return advance(cloneState(state), furtherEvents, queryTime, tz);
+  const reversedIds = new Set<string>([
+    ...state.checkIns.filter((ci) => ci.reversed).map((ci) => ci.id),
+    ...furtherEvents
+      .filter((e): e is Extract<PetEvent, { type: 'Reversal' }> => e.type === 'Reversal')
+      .map((e) => e.reversesCheckInId),
+  ]);
+  return advance(cloneState(state), furtherEvents, queryTime, tz, reversedIds);
 }
 
 function clamp(v: number): number {
@@ -359,3 +379,4 @@ export function emitPetState(s: FoldState, queryTime: number): PetState {
     },
   };
 }
+
