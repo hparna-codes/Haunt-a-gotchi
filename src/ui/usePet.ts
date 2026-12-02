@@ -107,11 +107,12 @@ export function usePet(save: SaveData, update: Update, notify: Notify, tick: num
   // Life transitions (ghost / resurrection) and ghost milestones.
   const alive = !isEngineError(result) && result.alive;
   const ghostStreak = !isEngineError(result) && !result.alive ? result.streak.currentStreak : 0;
-  const prev = useRef<{ alive: boolean; streak: number } | null>(null);
+  const prev = useRef<{ alive: boolean; streak: number; now: number } | null>(null);
   useEffect(() => {
     const p = prev.current;
-    prev.current = { alive, streak: ghostStreak };
-    if (!p) return;
+    prev.current = { alive, streak: ghostStreak, now };
+    // Only real forward progress counts; rewinding the demo time machine is not a resurrection.
+    if (!p || now < p.now) return;
     const lives = (d: Partial<{ ghosted: number; resurrected: number }>) =>
       update((s) =>
         s.pet
@@ -145,7 +146,7 @@ export function usePet(save: SaveData, update: Update, notify: Notify, tick: num
       window.setTimeout(() => setLitLantern(null), 1600);
       notify('ghost', `Lantern ${ghostStreak} of 3 lit.`);
     }
-  }, [alive, ghostStreak, pet.name, notify, react, update]);
+  }, [alive, ghostStreak, now, pet.name, notify, react, update]);
 
   const state = isEngineError(result) ? null : result;
   const habits = pet.habits.filter((h) => activeIds.includes(h.id));

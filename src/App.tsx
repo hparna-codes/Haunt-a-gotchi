@@ -56,6 +56,25 @@ export default function App() {
   return (
     <div className="shell">
       <div className="ambient" aria-hidden="true" />
+      {/* Monochrome LCD filters: map any colour to two LCD tones (normal + haunted). */}
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+        <filter id="lcd" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.15 0.29 0.72 0.8" />
+            <feFuncG type="table" tableValues="0.21 0.37 0.79 0.86" />
+            <feFuncB type="table" tableValues="0.17 0.24 0.55 0.6" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="lcd-ghost" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.03 0.06 0.3 0.55" />
+            <feFuncG type="table" tableValues="0.07 0.16 0.75 1" />
+            <feFuncB type="table" tableValues="0.05 0.1 0.42 0.65" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
       {save.pet ? (
         <PetApp save={save} update={update} notify={notify} tick={tick} tab={tab} go={go} />
       ) : (

@@ -43,7 +43,14 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
 
   return (
     <div className="home">
-      <section className="sanctuary" aria-label="Pet sanctuary">
+      <section className={`sanctuary handheld ${ghost ? 'handheld--ghost' : ''}`} aria-label="Pet sanctuary">
+        <div className="handheld__top" aria-hidden="true">
+          <span className="handheld__screw" />
+          <span className="handheld__label">HAUNT·A·GOTCHI <em>ARCADE EDITION</em></span>
+          <span className={`handheld__led ${ghost ? 'is-ghost' : ''}`} />
+          <span className="handheld__screw" />
+        </div>
+        <div className="handheld__screen">
         <Scene
           scene={save.shop.scene}
           ghost={ghost}
@@ -65,6 +72,16 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
           </div>
           {state.paused && <span className="hud-chip">Vacation mode</span>}
           {ghost && <span className="hud-chip hud-chip--ghost">Lanterns {state.streak.currentStreak}/3</span>}
+        </div>
+        </div>
+        <div className="handheld__bottom" aria-hidden="true">
+          <span>{"< > LOOK AROUND"}</span>
+          <span className="handheld__grille">
+            {Array.from({ length: 5 }, (_, i) => (
+              <i key={i} />
+            ))}
+          </span>
+          <span>TAP PET</span>
         </div>
       </section>
 
