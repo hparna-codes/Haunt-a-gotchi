@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Engine tests on save",
+  "description": "When a pet-engine file changes, run the engine test suite (unit + fast-check property tests) and report any failing property with its counterexample.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/engine/**/*.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "An engine file was edited. Run `npm.cmd test -- src/engine` once. If any test fails, report the failing property and its fast-check counterexample, and explain which requirement in .kiro/specs/pet-engine/requirements.md it violates. Do not change engine code without asking."
+  }
+}

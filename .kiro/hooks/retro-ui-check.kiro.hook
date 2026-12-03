@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Retro UI style check",
+  "description": "When a UI component is created or edited, check it against the retro-ui steering rules (palette, pixel font only for labels, reduced motion, keyboard access).",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/ui/**/*.tsx"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Review the edited component against .kiro/steering/retro-ui.md: charcoal/green/amber palette only (no purple), pixel font only for headings and labels, every interactive element keyboard-reachable with a visible focus ring, and animations respecting prefers-reduced-motion. List any violations briefly; do not rewrite the file."
+  }
+}
