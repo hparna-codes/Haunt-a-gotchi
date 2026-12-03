@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Home } from './ui/Home';
 import { Icon, type IconName } from './ui/icons';
+import { HowToPlay } from './ui/HowToPlay';
 import { Onboarding, type Stage } from './ui/Onboarding';
 import { CollectionPage, HabitsPage, ProgressPage, SettingsPage } from './ui/pages';
 import { coinBalance } from './ui/shop';
@@ -157,6 +158,8 @@ function Frame({
 }) {
   const ghost = c ? !c.state.alive : false;
   const balance = coinBalance(save, c?.memory ?? null);
+  const [help, setHelp] = useState(false);
+  const openHelp = () => (sfx.press(), setHelp(true));
 
   // Optional friendly reminder (only while the app is open; no push server).
   useEffect(() => {
@@ -235,6 +238,9 @@ function Frame({
             <button className={`tab tab--icon ${save.music ? 'is-on' : ''}`} aria-pressed={save.music} aria-label="Ambient music" title="Ambient music" onClick={() => update((s) => ({ ...s, music: !s.music }))}>
               <Icon name="music" size={16} />
             </button>
+            <button className="tab tab--icon" aria-label="How to play" title="How to play" onClick={openHelp}>
+              <Icon name="help" size={16} />
+            </button>
           </div>
         </div>
       </aside>
@@ -243,6 +249,11 @@ function Frame({
         {children}
         <footer className="foot">Inspired by 1990s virtual pets · original pixel art &amp; synth sounds · engine built spec-first with Kiro</footer>
       </main>
+
+      <button className="help-fab" aria-label="How to play" onClick={openHelp}>
+        <Icon name="help" size={20} />
+      </button>
+      {help && <HowToPlay onClose={() => setHelp(false)} />}
 
       <nav className="bottomnav" aria-label="Main navigation">
         {NAV.map((n) => (
