@@ -104,46 +104,118 @@ export interface Grave {
   endedAsGhost: boolean;
 }
 
+export type Slot = 'hat' | 'costume' | 'toy' | 'decoration' | 'effect' | 'scene';
+export type Equip = Record<Slot, string | null>;
+
+/** Daily / progression state that is not derivable from the pet's event log. */
+export interface PlayState {
+  lastSeen: number;
+  /** Per local day: interactions done (each counts once), discovery collected, rewards claimed. */
+  days: Record<string, { acts: string[]; discovery?: string; challenge?: boolean; welcome?: boolean }>;
+  weekly: Record<string, boolean>;
+  bonusXp: number;
+  bonusCoins: number;
+  seenLevel: number;
+  seenStage: number;
+  seenAch: string[];
+  reminders: { on: boolean; time: string; lastFiredDay?: number };
+}
+
 export interface SaveData {
   pet: Pet | null;
   graveyard: Grave[];
   sound: boolean;
   music: boolean;
   timeOffsetMs: number;
-  /** Shop state: owned item ids, equipped accessory/scene, coins spent so far. */
-  shop: { owned: string[]; accessory: string | null; scene: string; spent: number };
+  /** Collection: owned item ids, what is equipped in each slot, coins spent in the shop. */
+  shop: { owned: string[]; equip: Equip; spent: number };
+  play: PlayState;
 }
 
 const KEY = 'hag:v1';
+const BACKUP_KEY = 'hag:v1:backup';
 
 export const HABIT_PRESETS: HabitDef[] = [
-  { id: 'water', label: 'Drink water', emoji: '💧' },
-  { id: 'study', label: 'Study', emoji: '📚' },
-  { id: 'code', label: 'Code', emoji: '💻' },
-  { id: 'walk', label: 'Walk', emoji: '🚶' },
-  { id: 'exercise', label: 'Exercise', emoji: '🏋️' },
-  { id: 'read', label: 'Read', emoji: '📖' },
-  { id: 'sleep', label: 'Sleep on time', emoji: '🌙' },
-  { id: 'journal', label: 'Journal', emoji: '✍️' },
+  { id: 'water', label: 'Drink water', emoji: '' },
+  { id: 'study', label: 'Study', emoji: '' },
+  { id: 'code', label: 'Code', emoji: '' },
+  { id: 'walk', label: 'Walk', emoji: '' },
+  { id: 'exercise', label: 'Exercise', emoji: '' },
+  { id: 'read', label: 'Read', emoji: '' },
+  { id: 'sleep', label: 'Sleep on time', emoji: '' },
+  { id: 'journal', label: 'Journal', emoji: '' },
 ];
 
-export function loadSave(): SaveData {
-  const empty: SaveData = {
-    pet: null,
-    graveyard: [],
-    sound: true,
-    music: false,
-    timeOffsetMs: 0,
-    shop: { owned: ['garden', 'bedroom'], accessory: null, scene: 'garden', spent: 0 },
-  };
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return empty;
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
-    return { ...empty, ...parsed, shop: { ...empty.shop, ...(parsed.shop ?? {}) } };
-  } catch {
-    return empty;
+export const emptyPlay = (): PlayState => ({
+  lastSeen: 0,
+  days: {},
+  weekly: {},
+  bonusXp: 0,
+  bonusCoins: 0,
+  seenLevel: 1,
+  seenStage: 0,
+  seenAch: [],
+  reminders: { on: false, time: '17:00' },
+});
+
+export const emptySave = (): SaveData => ({
+  pet: null,
+  graveyard: [],
+  sound: true,
+  music: false,
+  timeOffsetMs: 0,
+  shop: {
+    owned: ['garden', 'bedroom'],
+    equip: { hat: null, costume: null, toy: null, decoration: null, effect: null, scene: 'garden' },
+    spent: 0,
+  },
+  play: emptyPlay(),
+});
+
+/** Parse + repair a save. Unknown or broken fields fall back to defaults; older saves are migrated. */
+export function normalizeSave(raw: unknown): SaveData {
+  const base = emptySave();
+  if (!raw || typeof raw !== 'object') return base;
+  const p = raw as Partial<SaveData> & { shop?: { accessory?: string | null; scene?: string } };
+  const oldShop = (p.shop ?? {}) as Partial<SaveData['shop']> & { accessory?: string | null; scene?: string };
+  const equip: Equip = { ...base.shop.equip, ...(oldShop.equip ?? {}) };
+  if (oldShop.accessory !== undefined && !oldShop.equip) {
+    // v1 saves had a single accessory slot and a scene field.
+    const acc = oldShop.accessory;
+    if (acc === 'scarf') equip.costume = acc;
+    else equip.hat = acc ?? null;
+    equip.scene = oldShop.scene ?? 'garden';
   }
+  const pet = p.pet && Array.isArray(p.pet.log) && Array.isArray(p.pet.habits) && typeof p.pet.name === 'string' ? p.pet : null;
+  return {
+    ...base,
+    sound: typeof p.sound === 'boolean' ? p.sound : base.sound,
+    music: typeof p.music === 'boolean' ? p.music : base.music,
+    timeOffsetMs: Number.isFinite(p.timeOffsetMs) ? (p.timeOffsetMs as number) : 0,
+    graveyard: Array.isArray(p.graveyard) ? p.graveyard : [],
+    pet,
+    shop: {
+      owned: Array.isArray(oldShop.owned) ? [...new Set([...base.shop.owned, ...oldShop.owned])] : base.shop.owned,
+      equip,
+      spent: Number.isFinite(oldShop.spent) ? (oldShop.spent as number) : 0,
+    },
+    play: { ...emptyPlay(), ...(p.play ?? {}), reminders: { ...emptyPlay().reminders, ...(p.play?.reminders ?? {}) } },
+  };
+}
+
+export function loadSave(): SaveData {
+  for (const key of [KEY, BACKUP_KEY]) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const save = normalizeSave(JSON.parse(raw));
+      if (key === KEY) localStorage.setItem(BACKUP_KEY, raw); // last good copy for recovery
+      return save;
+    } catch {
+      // Corrupted: fall through to the backup, then to a fresh save.
+    }
+  }
+  return emptySave();
 }
 
 export function writeSave(data: SaveData): void {

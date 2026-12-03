@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Home } from './ui/Home';
 import { Icon, type IconName } from './ui/icons';
 import { Onboarding, type Stage } from './ui/Onboarding';
-import { HabitsPage, ProgressPage, SettingsPage, ShopPage } from './ui/pages';
+import { CollectionPage, HabitsPage, ProgressPage, SettingsPage } from './ui/pages';
 import { coinBalance } from './ui/shop';
 import { PixelSprite } from './ui/sprites';
 import { setMusicEnabled, setSoundEnabled, sfx } from './ui/sound';
@@ -20,7 +20,7 @@ const NAV: { id: Tab; label: string; icon: IconName; needsPet?: boolean }[] = [
   { id: 'home', label: 'Home', icon: 'paw' },
   { id: 'habits', label: 'Habits', icon: 'check', needsPet: true },
   { id: 'progress', label: 'Progress', icon: 'flame' },
-  { id: 'shop', label: 'Shop', icon: 'sparkles' },
+  { id: 'shop', label: 'Collection', icon: 'sparkles' },
   { id: 'settings', label: 'Settings', icon: 'info' },
 ];
 
@@ -84,7 +84,7 @@ export default function App() {
           ) : tab === 'progress' ? (
             <ProgressPage c={null} save={save} />
           ) : tab === 'shop' ? (
-            <ShopPage c={null} save={save} update={update} notify={notify} />
+            <CollectionPage c={null} save={save} update={update} notify={notify} />
           ) : (
             <SettingsPage c={null} save={save} update={update} notify={notify} />
           )}
@@ -134,7 +134,7 @@ function PetApp({
       {tab === 'home' && <Home c={c} save={save} />}
       {tab === 'habits' && <HabitsPage c={c} />}
       {tab === 'progress' && <ProgressPage c={c} save={save} />}
-      {tab === 'shop' && <ShopPage c={c} save={save} update={update} notify={notify} />}
+      {tab === 'shop' && <CollectionPage c={c} save={save} update={update} notify={notify} />}
       {tab === 'settings' && <SettingsPage c={c} save={save} update={update} notify={notify} />}
     </Frame>
   );
@@ -157,6 +157,32 @@ function Frame({
 }) {
   const ghost = c ? !c.state.alive : false;
   const balance = coinBalance(save, c?.memory ?? null);
+
+  // Optional friendly reminder (only while the app is open; no push server).
+  useEffect(() => {
+    const r = save.play.reminders;
+    if (!r.on || !c || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const check = () => {
+      const tz = -new Date().getTimezoneOffset();
+      const nowLocal = new Date(Date.now() + tz * 60_000);
+      const day = Math.floor((Date.now() + tz * 60_000) / 86_400_000);
+      const [hh, mm] = r.time.split(':').map(Number);
+      const due = nowLocal.getUTCHours() * 60 + nowLocal.getUTCMinutes() >= (hh ?? 17) * 60 + (mm ?? 0);
+      const left = c.habits.filter((h) => !c.checked.has(h.id)).length;
+      if (!due || r.lastFiredDay === day) return;
+      update((s) => ({ ...s, play: { ...s.play, reminders: { ...s.play.reminders, lastFiredDay: day } } }));
+      if (left === 0 && c.discovery.collected) return;
+      new Notification('Haunt-a-Gotchi', {
+        body:
+          left > 0
+            ? `${c.pet.name} saved you a spot. ${left} mission${left === 1 ? '' : 's'} left today, whenever you're ready.`
+            : `${c.pet.name} found something sparkly today. Come take a look!`,
+      });
+    };
+    check();
+    const id = window.setInterval(check, 60_000);
+    return () => window.clearInterval(id);
+  }, [save.play.reminders, c, update]);
 
   // Ambient music needs a user gesture before browsers allow audio.
   useEffect(() => {

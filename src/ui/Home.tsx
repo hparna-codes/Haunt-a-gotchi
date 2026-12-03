@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CHALLENGE_REWARD, SPECIES_INFO, WEEKLY_REWARD, WELCOME_GIFT } from './progress';
+import { itemById } from './shop';
+import { ItemArt, AccessoryArt, SpeciesArt } from './sprites';
 import type { PetState } from '../engine';
 import { Icon } from './icons';
 import { Pet, expressionOf, type Expression } from './Pet';
@@ -79,8 +83,8 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
   const emote = useEmote(expr);
 
   const onObject = (what: string) => {
-    c.poke();
-    if (what === 'ball') sfx.move();
+    if (what.startsWith('toy:') || what === 'ball' || what === 'cabinet') c.interact('play');
+    else c.poke();
   };
   const move = (d: number) => {
     sfx.move();
@@ -100,7 +104,10 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
         </div>
         <div className="handheld__screen">
           <Scene
-            scene={save.shop.scene}
+            scene={save.shop.equip.scene ?? 'garden'}
+            decoration={save.shop.equip.decoration}
+            toy={save.shop.equip.toy}
+            discovery={c.discovery.collected || ghost ? null : { left: c.discovery.left, onCollect: c.collectDiscovery }}
             ghost={ghost}
             hour={localHour(c.now)}
             month={localMonth(c.now)}
@@ -113,14 +120,33 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
                   {emote}
                 </span>
               )}
-              <Pet state={state} reaction={c.reaction} name={pet.name} size={9} accessory={save.shop.accessory} />
+              <Pet
+                state={state}
+                reaction={c.reaction}
+                name={pet.name}
+                size={9}
+                look={{
+                  hat: save.shop.equip.hat,
+                  costume: save.shop.equip.costume,
+                  effect: save.shop.equip.effect,
+                  species: c.species,
+                  stage: c.stage,
+                  shiny: c.shiny,
+                }}
+              />
             </button>
           </Scene>
           <div className="sanctuary__hud">
             <div className="nameplate">
-              <strong>{pet.name}</strong>
+              <strong>
+                {pet.name} <em>LV{c.xp.level}</em>
+              </strong>
               <span>
-                {ghost ? 'Ghost' : `Day ${memory.daysTogether + 1}`} · {memory.personality}
+                {c.shiny ? '★ ' : ''}
+                {c.speciesName} · {ghost ? 'Ghost' : `Day ${memory.daysTogether + 1}`}
+              </span>
+              <span className="xpbar" aria-label={`${c.xp.into} of ${c.xp.need} XP to level ${c.xp.level + 1}`}>
+                <i style={{ width: `${Math.round(c.xp.pct * 100)}%` }} />
               </span>
             </div>
             {state.paused && <span className="hud-chip">Vacation mode</span>}
@@ -159,8 +185,11 @@ export function Home({ c, save }: { c: PetController; save: SaveData }) {
 
       <div className="home__side">
         <Companion c={c} />
+        <Interactions c={c} />
         {ghost ? <HauntingEvent c={c} /> : <Attributes state={state} />}
+        <Daily c={c} />
       </div>
+      {c.reveals[0] && <RevealModal c={c} />}
 
       <section className="panel quests" aria-label="Daily missions">
         <div className="quests__head">
@@ -337,5 +366,211 @@ function HauntingEvent({ c }: { c: PetController }) {
         {doneCount === c.habits.length ? 'Today counts! The lantern lights at midnight.' : 'Reward: your pet returns, plus 50 coins.'}
       </p>
     </section>
+  );
+}
+
+const ACTS = [
+  { id: 'feed', label: 'Feed' },
+  { id: 'play', label: 'Play' },
+  { id: 'pet', label: 'Pet' },
+  { id: 'talk', label: 'Talk' },
+] as const;
+
+function Interactions({ c }: { c: PetController }) {
+  return (
+    <section className="panel acts" aria-label="Spend time with your pet">
+      {ACTS.map((a) => {
+        const done = c.actsToday.includes(a.id);
+        return (
+          <button key={a.id} className={`act ${done ? 'act--done' : ''}`} onClick={() => c.interact(a.id)}>
+            <span className={`act__icon act__icon--${a.id}`} aria-hidden="true" />
+            <span>{a.label}</span>
+            <small>{done ? 'done today' : '+5 XP'}</small>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+function Daily({ c }: { c: PetController }) {
+  const ch = c.challenge;
+  const chDone = ch.progress >= ch.goal;
+  return (
+    <section className="panel daily" aria-label="Today">
+      <p className="eyebrow">Today</p>
+      <div className={`daily__row ${ch.claimed ? 'is-claimed' : ''}`}>
+        <div>
+          <strong>{ch.title}</strong>
+          <span>{ch.desc}</span>
+          <div className="mini-bar">
+            <i style={{ width: `${Math.min(1, ch.progress / Math.max(1, ch.goal)) * 100}%` }} />
+          </div>
+        </div>
+        <button className="btn btn--small btn--gold" disabled={!chDone || ch.claimed} onClick={c.claimChallenge}>
+          {ch.claimed ? 'Claimed' : chDone ? `Claim +${CHALLENGE_REWARD.coins}` : `${ch.progress}/${ch.goal}`}
+        </button>
+      </div>
+      <div className={`daily__row ${c.weekly.claimed ? 'is-claimed' : ''}`}>
+        <div>
+          <strong>Weekly: 4 perfect days</strong>
+          <span>Perfect days this week (Mon–Sun).</span>
+          <div className="mini-bar">
+            <i style={{ width: `${Math.min(1, c.weekly.progress / c.weekly.goal) * 100}%` }} />
+          </div>
+        </div>
+        <button
+          className="btn btn--small btn--gold"
+          disabled={c.weekly.progress < c.weekly.goal || c.weekly.claimed}
+          onClick={c.claimWeekly}
+        >
+          {c.weekly.claimed ? 'Claimed' : c.weekly.progress >= c.weekly.goal ? `Claim +${WEEKLY_REWARD.coins}` : `${c.weekly.progress}/${c.weekly.goal}`}
+        </button>
+      </div>
+      <div className="daily__row">
+        <div>
+          <strong>Daily discovery</strong>
+          <span>{c.discovery.collected ? 'Found today. Come back tomorrow for another!' : 'Something is sparkling in your pet\u2019s world. Tap it!'}</span>
+        </div>
+        <span className={`daily__spark ${c.discovery.collected ? '' : 'is-live'}`} aria-hidden="true">
+          ✦
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const RARITY_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
+
+export function ItemPreview({ id, size = 4 }: { id: string; size?: number }) {
+  const item = itemById(id);
+  if (!item) return null;
+  if (item.slot === 'hat' || item.slot === 'costume')
+    return (
+      <span className="preview-pet">
+        <PixelSprite name="happy" size={size} label="" />
+        <AccessoryArt id={id} size={size} />
+      </span>
+    );
+  if (item.slot === 'toy' || item.slot === 'decoration') return <ItemArt id={id} size={size + 2} />;
+  if (item.slot === 'effect') return <span className={`preview-effect preview-effect--${id}`}>{{ hearts: '♥ ♥', sparkles: '✦ ✦', stars: '★ ★', rainbow: '▬▬▬' }[id] ?? '✦'}</span>;
+  return <span className={`preview-scene preview-scene--${id}`} />;
+}
+
+function RevealModal({ c }: { c: PetController }) {
+  const r = c.reveals[0]!;
+  let body: JSX.Element;
+  let title: string;
+  let tag: string;
+  if (r.kind === 'welcome') {
+    tag = 'Welcome back';
+    title = r.awayHours >= 24 ? `${c.pet.name} missed you!` : `Hi again!`;
+    const left = c.habits.length - c.habits.filter((h) => c.checked.has(h.id)).length;
+    body = (
+      <>
+        <div className="reveal__pet">
+          <PixelSprite name={c.state.alive ? 'excited' : 'ghostHopeful'} size={7} label="" className="pop" />
+        </div>
+        <ul className="reveal__list">
+          {r.lastLabel && <li>Last time you cleared <strong>{r.lastLabel}</strong>.</li>}
+          <li>
+            {left === 0 ? 'Every mission is already clear today!' : `${left} mission${left === 1 ? '' : 's'} waiting today.`}
+          </li>
+          {!c.discovery.collected && c.state.alive && <li>A new discovery is sparkling in your pet’s world.</li>}
+          <li>
+            Today’s challenge: <strong>{c.challenge.title}</strong>
+          </li>
+        </ul>
+        <div className="reveal__actions">
+          {!c.welcomeClaimed && (
+            <button className="btn btn--gold" onClick={() => (c.claimWelcome(), c.dismissReveal())}>
+              <span className="coin" /> Claim welcome gift +{WELCOME_GIFT}
+            </button>
+          )}
+          <button className="btn btn--primary" onClick={c.dismissReveal}>
+            Continue
+          </button>
+        </div>
+      </>
+    );
+  } else if (r.kind === 'level') {
+    tag = 'Level up';
+    title = `Level ${r.level}!`;
+    body = (
+      <>
+        <div className="reveal__big">LV {r.level}</div>
+        {r.unlocks.length > 0 ? (
+          <div className="reveal__items">
+            {r.unlocks.map((i) => (
+              <div key={i.id} className={`reveal__item rarity--${i.rarity}`}>
+                <ItemPreview id={i.id} />
+                <strong>{i.name}</strong>
+                <span>Unlocked</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="muted">Your bond grows stronger. Evolutions come at levels 3 and 6.</p>
+        )}
+        <button className="btn btn--primary" onClick={c.dismissReveal}>
+          Awesome
+        </button>
+      </>
+    );
+  } else if (r.kind === 'evolve') {
+    tag = 'Evolution';
+    title = `${c.pet.name} evolved into a ${r.name}!`;
+    body = (
+      <>
+        <div className="reveal__evolve">
+          <span className="preview-pet">
+            <PixelSprite name="excited" size={8} label="" />
+            <SpeciesArt species={r.species} stage={r.stage} size={8} />
+          </span>
+        </div>
+        <p className="muted">
+          {SPECIES_INFO[r.species].desc} {SPECIES_INFO[r.species].personality}
+        </p>
+        <button className="btn btn--primary" onClick={c.dismissReveal}>
+          Amazing!
+        </button>
+      </>
+    );
+  } else if (r.kind === 'discovery') {
+    tag = 'Daily discovery';
+    title = r.item ? `You found: ${r.item.name}!` : 'You found a coin pouch!';
+    body = (
+      <>
+        <div className={`reveal__item reveal__item--big rarity--${r.rarity}`}>
+          {r.item ? <ItemPreview id={r.item.id} size={6} /> : <span className="coin coin--big" />}
+          <span className="rarity-tag">{RARITY_LABEL[r.rarity]}</span>
+        </div>
+        <p className="muted">{r.item ? r.item.blurb : `You already own everything at this rarity, so here are ${r.coins} coins instead.`}</p>
+        <button className="btn btn--primary" onClick={c.dismissReveal}>
+          {r.item ? 'Add to collection' : 'Nice!'}
+        </button>
+      </>
+    );
+  } else {
+    tag = 'Achievement';
+    title = r.name;
+    body = (
+      <>
+        <p>{r.reward}</p>
+        <button className="btn btn--primary" onClick={c.dismissReveal}>
+          OK
+        </button>
+      </>
+    );
+  }
+  return createPortal(
+    <div className="reveal-backdrop" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`reveal reveal--${r.kind}`}>
+        <span className="reveal__tag">{tag}</span>
+        <h2>{title}</h2>
+        {body}
+      </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { PetState } from '../engine';
-import { AccessoryArt, PixelSprite, type SpriteName } from './sprites';
+import { AccessoryArt, PixelSprite, SpeciesArt, type SpriteName } from './sprites';
 
 export type Expression = 'happy' | 'excited' | 'sleeping' | 'hungry' | 'sick' | 'ghost' | 'recovering' | 'celebrate';
+
+export interface Look {
+  hat?: string | null;
+  costume?: string | null;
+  effect?: string | null;
+  species?: string;
+  stage?: number;
+  shiny?: boolean;
+}
+
+const EFFECT_GLYPH: Record<string, string> = { hearts: '♥', sparkles: '✦', stars: '★', rainbow: '▬' };
 export type Reaction = 'excited' | 'celebrate' | null;
 
 /** Pure mapping from engine state (+ a short-lived UI reaction) to an expression. */
@@ -71,13 +82,13 @@ export function Pet({
   reaction,
   name,
   size = 7,
-  accessory = null,
+  look = {},
 }: {
   state: PetState;
   reaction: Reaction;
   name: string;
   size?: number;
-  accessory?: string | null;
+  look?: Look;
 }) {
   const frame = useFrame(350);
   const expr = expressionOf(state, reaction);
@@ -99,9 +110,24 @@ export function Pet({
           ))}
         </div>
       )}
-      <div className="pet__body">
+      {look.effect && expr !== 'ghost' && (
+        <div className={`effect effect--${look.effect}`} aria-hidden="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} style={{ '--i': i } as React.CSSProperties}>
+              {EFFECT_GLYPH[look.effect!] ?? '✦'}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className={`pet__body ${look.shiny ? 'is-shiny' : ''}`}>
         <PixelSprite name={spriteFor(expr, frame)} size={size} label={`${name} ${LABELS[expr]}`} className="pet__sprite" />
-        {accessory && expr !== 'ghost' && expr !== 'recovering' && <AccessoryArt id={accessory} size={size} />}
+        {expr !== 'ghost' && expr !== 'recovering' && (
+          <>
+            {look.species && (look.stage ?? 0) > 0 && <SpeciesArt species={look.species} stage={look.stage!} size={size} />}
+            {look.costume && <AccessoryArt id={look.costume} size={size} />}
+            {look.hat && <AccessoryArt id={look.hat} size={size} />}
+          </>
+        )}
       </div>
       <div className="pet__shadow" aria-hidden="true" />
     </div>

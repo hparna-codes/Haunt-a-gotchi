@@ -3,6 +3,7 @@
 // into a haunted room while the pet is a ghost.
 
 import type { ReactNode } from 'react';
+import { ItemArt } from './sprites';
 
 type Palette = Record<string, string>;
 
@@ -62,8 +63,14 @@ export function Scene({
   month,
   daySeed,
   onObject,
+  decoration = null,
+  toy = null,
+  discovery = null,
   children,
 }: {
+  decoration?: string | null;
+  toy?: string | null;
+  discovery?: { left: number; onCollect: () => void } | null;
   scene: string;
   ghost: boolean;
   hour: number;
@@ -74,7 +81,7 @@ export function Scene({
 }) {
   const tod = timeOfDay(hour);
   const night = tod === 'night';
-  const indoor = scene === 'bedroom' || scene === 'library';
+  const indoor = scene === 'bedroom' || scene === 'library' || scene === 'arcade';
   const snow = !indoor && (month === 11 || month <= 1);
   const rain = !indoor && !snow && daySeed % 5 === 0;
   const bats = month === 9 || scene === 'pumpkins';
@@ -164,6 +171,20 @@ export function Scene({
         </>
       )}
 
+      {!ghost && scene === 'arcade' && (
+        <>
+          <div className="wall wall--arcade" />
+          <div className="neon" aria-hidden="true">
+            HI-SCORE
+          </div>
+          <div className="ground ground--checker" />
+          <button className="deco deco--cab1 obj" onClick={() => onObject('cabinet')} aria-label="Play the arcade cabinet">
+            <ItemArt id="cabinet" size={9} />
+          </button>
+          <ItemArt id="cabinet" size={9} className="deco deco--cab2" />
+        </>
+      )}
+
       {ghost && (
         <>
           <div className="wall wall--haunted" />
@@ -174,6 +195,19 @@ export function Scene({
           <Art rows={CANDLE} pal={{ f: '#c5a7ff', F: '#8b6ce8', c: '#4d4280', h: '#2a2048' }} size={5} className="deco deco--gc2 flicker" />
           <div className="fog" aria-hidden="true" />
         </>
+      )}
+
+      {/* ---------- collectibles placed in the world ---------- */}
+      {decoration && <ItemArt id={decoration} size={7} className="deco deco--placed" />}
+      {toy && (
+        <button className="deco deco--toy obj" onClick={() => onObject(`toy:${toy}`)} aria-label="Play with the toy">
+          <ItemArt id={toy} size={5} />
+        </button>
+      )}
+      {discovery && (
+        <button className="discovery" style={{ left: `${discovery.left}%` }} onClick={discovery.onCollect} aria-label="Something is sparkling here. Collect today's discovery">
+          <span aria-hidden="true">✦</span>
+        </button>
       )}
 
       {/* ---------- ambient life: motes / fireflies, butterflies ---------- */}

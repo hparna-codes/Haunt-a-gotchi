@@ -6,7 +6,10 @@
 import type { PetState } from '../engine';
 import type { HabitDef, Memory } from '../ui/store';
 
-export type VoiceEvent = 'checkin' | 'allDone' | 'undo' | 'pause' | 'resume' | 'hatch' | 'milestone' | 'resurrected' | 'poke' | null;
+export type VoiceEvent =
+  | 'checkin' | 'allDone' | 'undo' | 'pause' | 'resume' | 'hatch' | 'milestone' | 'resurrected' | 'poke'
+  | 'feed' | 'play' | 'pet' | 'talk' | 'welcome' | 'discovery' | 'levelup' | 'evolve'
+  | null;
 
 export interface VoiceContext {
   name: string;
@@ -16,6 +19,9 @@ export interface VoiceContext {
   memory: Memory;
   event: VoiceEvent;
   eventHabitId: string | null;
+  /** Hours since the player was last here (for welcome-back lines). */
+  awayHours?: number;
+  speciesName?: string;
 }
 
 export interface VoiceLine {
@@ -82,6 +88,35 @@ export function templateLine(c: VoiceContext): VoiceLine {
         message: pick([`${name}: done! Yum.`, `${name}? You're on it. Nom.`, `That's ${count}× "${lower(name)}" now.`], seed),
       };
     }
+    case 'welcome': {
+      const h = c.awayHours ?? 0;
+      const lastFav = fav ? ` Want to do some "${lower(fav)}"?` : '';
+      if (h >= 48) return { mood: 'happy', message: `You're back! I saved you a spot. No rush.${lastFav}` };
+      if (h >= 12) return { mood: 'happy', message: `Welcome back! I found something shiny while you were out.` };
+      return { mood: 'happy', message: pick([`Oh hi again! Missed you a little.`, `You're here! Best part of my day.`], seed) };
+    }
+    case 'feed':
+      return { mood: 'happy', message: pick(['Nom nom. Pixel snacks are the best snacks.', 'Crunchy! 10/10 would eat again.', 'Is this... cake? You spoil me.'], seed) };
+    case 'play':
+      return { mood: 'happy', message: pick(['Again! Again!', 'I win! ...I always win.', 'Boing! Did you see that jump?'], seed) };
+    case 'pet':
+      return { mood: 'happy', message: pick(['Prrrr... that is the spot.', 'Happy ghost noises.', `${c.name} is now 40% softer.`], seed) };
+    case 'talk': {
+      const lines = [
+        m.totalCheckIns > 0 ? `Fun fact: we've done ${m.totalCheckIns} missions together.` : "Tell me about your day! I'm all ears. Well, pixels.",
+        fav ? `I think "${fav}" is your thing. You light up doing it.` : 'What should our first mission be?',
+        m.fullDays > 0 ? `I still remember our ${m.fullDays === 1 ? 'first perfect day' : `${m.fullDays} perfect days`}.` : 'One day we will have a perfect day. I can feel it.',
+        c.speciesName ? `I'm a ${c.speciesName} now. Do I look different?` : "I wonder what I'll grow into...",
+        m.daysTogether > 0 ? `${m.daysTogether + 1} days since you hatched me. Time flies when you're a ghost.` : 'Today is my first day! Everything is new.',
+      ];
+      return { mood: 'happy', message: pick(lines, seed + Math.floor(Date.now() / 4000)) };
+    }
+    case 'discovery':
+      return { mood: 'happy', message: 'Ooh, treasure! Put it somewhere I can see it.' };
+    case 'levelup':
+      return { mood: 'happy', message: "I feel stronger! Something new is unlocked." };
+    case 'evolve':
+      return { mood: 'happy', message: c.speciesName ? `Whoa... I'm a ${c.speciesName} now!` : 'I... evolved?!' };
     case 'poke':
       return {
         mood: 'happy',

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { MAX_HABITS } from '../engine';
 import { Icon } from './icons';
-import { ACCESSORIES, AccessoryArt, HabitIcon, PixelSprite } from './sprites';
+import { HabitIcon, PixelSprite, spriteRows } from './sprites';
 import { sfx } from './sound';
-import { achievements, CATALOG, coinBalance, itemById, type ShopItem } from './shop';
+import { achievements, CATALOG, coinBalance, howToGet, shopToday, SLOT_LABEL, type Item } from './shop';
+import { ItemPreview } from './Home';
+import { localDay, tzOffsetMinutes, type Slot } from './store';
 import { HABIT_PRESETS, newId, type HabitDef, type SaveData } from './store';
 import type { Notify, PetController, Update } from './usePet';
 
@@ -27,7 +29,7 @@ export function HabitsPage({ c }: { c: PetController }) {
                 <HabitIcon habitId={h.id} size={3} />
               </span>
               <span className="manage__name">
-                <strong>{h.label}</strong>
+                <RenameField label={h.label} onSave={(l) => c.renameHabit(h.id, l)} />
                 <span className="muted">
                   {c.memory.perHabit[h.id] ?? 0} completions · {c.checked.has(h.id) ? 'done today' : 'not yet today'}
                 </span>
@@ -68,13 +70,41 @@ export function HabitsPage({ c }: { c: PetController }) {
   );
 }
 
+function RenameField({ label, onSave }: { label: string; onSave: (l: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState(label);
+  if (!editing)
+    return (
+      <strong className="rename">
+        {label}
+        <button className="rename__btn" onClick={() => (setV(label), setEditing(true))} aria-label={`Rename ${label}`}>
+          Rename
+        </button>
+      </strong>
+    );
+  return (
+    <form
+      className="row row--tight"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(v);
+        setEditing(false);
+      }}
+    >
+      <input className="input" autoFocus value={v} maxLength={24} onChange={(e) => setV(e.target.value)} aria-label="Mission name" />
+      <button className="btn btn--small">Save</button>
+    </form>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Progress: streaks, history, achievements, graveyard                 */
 /* ------------------------------------------------------------------ */
 
 export function ProgressPage({ c, save }: { c: PetController | null; save: SaveData }) {
   const memory = c?.memory ?? null;
-  const ach = achievements(save, memory, c?.bestStreak ?? 0);
+  const month = new Date(Date.now() + tzOffsetMinutes() * 60_000).getUTCMonth();
+  const ach = achievements(save, memory, c?.bestStreak ?? 0, c?.stage ?? 0, month);
   const ids = c?.habits.map((h) => h.id) ?? [];
   const days = memory ? Array.from({ length: 14 }, (_, i) => memory.today - 13 + i) : [];
   return (
@@ -83,7 +113,8 @@ export function ProgressPage({ c, save }: { c: PetController | null; save: SaveD
       {c && memory && (
         <>
           <div className="tiles">
-            <Tile label="Quests completed" value={memory.totalCheckIns} />
+            <Tile label={`Level · ${c.speciesName}`} value={`LV${c.xp.level}`} />
+            <Tile label="Missions cleared" value={memory.totalCheckIns} />
             <Tile label="Perfect days" value={memory.fullDays} />
             <Tile label="Best streak" value={`${c.bestStreak}d`} />
             <Tile label="Days together" value={memory.daysTogether + 1} />
@@ -135,6 +166,7 @@ export function ProgressPage({ c, save }: { c: PetController | null; save: SaveD
               <div>
                 <strong>{a.name}</strong>
                 <span>{a.desc}</span>
+                <em className="ach__reward">{a.reward}</em>
               </div>
             </div>
           ))}
@@ -201,88 +233,95 @@ function Graveyard({ save }: { save: SaveData }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Shop: accessories and environments bought with earned coins         */
+/* Collection: album with rarity tiers + today's rotating shop          */
 /* ------------------------------------------------------------------ */
 
-const SCENE_SWATCH: Record<string, string> = {
-  garden: 'linear-gradient(180deg,#9fd3f0 55%,#7cc36e 55%)',
-  bedroom: 'linear-gradient(180deg,#4a3d72 60%,#8a5a3c 60%)',
-  pumpkins: 'linear-gradient(180deg,#f2a477 55%,#6b4a32 55%)',
-  library: 'linear-gradient(180deg,#2d2552 60%,#6b4a32 60%)',
-  beach: 'linear-gradient(180deg,#1b1740 45%,#3b5ea8 45% 62%,#e6cf9c 62%)',
-};
+const SLOTS: Slot[] = ['scene', 'hat', 'costume', 'toy', 'decoration', 'effect'];
 
-export function ShopPage({ c, save, update, notify }: { c: PetController | null; save: SaveData; update: Update; notify: Notify }) {
+export function CollectionPage({ c, save, update, notify }: { c: PetController | null; save: SaveData; update: Update; notify: Notify }) {
   const balance = coinBalance(save, c?.memory ?? null);
-  const buy = (item: ShopItem) => {
-    if (balance < item.price) {
+  const today = c?.today ?? localDay(Date.now(), tzOffsetMinutes());
+  const shop = shopToday(today);
+  const [slot, setSlot] = useState<Slot>('hat');
+  const owned = (id: string) => save.shop.owned.includes(id);
+  const total = CATALOG.length;
+  const have = CATALOG.filter((i) => owned(i.id)).length;
+
+  const buy = (item: Item) => {
+    if (item.source.kind !== 'shop') return;
+    const price = item.source.price;
+    if (owned(item.id)) return;
+    if (balance < price) {
       sfx.error();
-      notify('error', `You need ${item.price - balance} more coins. Complete quests to earn them!`);
+      notify('error', `You need ${price - balance} more coins. Clear missions to earn them!`);
       return;
     }
     sfx.allDone();
-    update((s) => ({ ...s, shop: { ...s.shop, owned: [...s.shop.owned, item.id], spent: s.shop.spent + item.price } }));
+    update((s) => ({ ...s, shop: { ...s.shop, owned: [...new Set([...s.shop.owned, item.id])], spent: s.shop.spent + price } }));
     notify('reward', `Unlocked ${item.name}!`);
   };
-  const equip = (item: ShopItem) => {
+  const equip = (item: Item) => {
     sfx.press();
-    update((s) => ({
-      ...s,
-      shop:
-        item.kind === 'scene'
-          ? { ...s.shop, scene: item.id }
-          : { ...s.shop, accessory: s.shop.accessory === item.id ? null : item.id },
-    }));
+    update((s) => {
+      const cur = s.shop.equip[item.slot];
+      const next = item.slot === 'scene' ? item.id : cur === item.id ? null : item.id;
+      return { ...s, shop: { ...s.shop, equip: { ...s.shop.equip, [item.slot]: next } } };
+    });
   };
-  const section = (kind: ShopItem['kind'], title: string) => (
-    <section className="panel">
-      <h3>{title}</h3>
-      <div className="shop">
-        {CATALOG.filter((i) => i.kind === kind).map((item) => {
-          const owned = save.shop.owned.includes(item.id);
-          const equipped = kind === 'scene' ? save.shop.scene === item.id : save.shop.accessory === item.id;
-          return (
-            <article key={item.id} className={`item ${equipped ? 'item--equipped' : ''}`}>
-              <div className="item__preview" style={kind === 'scene' ? { background: SCENE_SWATCH[item.id] } : undefined}>
-                {kind === 'accessory' && ACCESSORIES[item.id] && (
-                  <div className="item__pet">
-                    <PixelSprite name="happy" size={4} label="" />
-                    <AccessoryArt id={item.id} size={4} />
-                  </div>
-                )}
-              </div>
-              <strong>{item.name}</strong>
-              <span className="muted">{item.blurb}</span>
-              {owned ? (
-                <button className={`btn btn--small ${equipped ? 'btn--primary' : ''}`} onClick={() => equip(item)}>
-                  {equipped ? (kind === 'scene' ? 'Current world' : 'Wearing · remove') : kind === 'scene' ? 'Visit' : 'Wear'}
-                </button>
-              ) : (
-                <button className={`btn btn--small btn--gold ${balance < item.price ? 'is-short' : ''}`} onClick={() => buy(item)}>
-                  <span className="coin" aria-hidden="true" /> {item.price}
-                </button>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </section>
-  );
-  const accessory = itemById(save.shop.accessory);
+
+  const card = (item: Item, inShop = false) => {
+    const isOwned = owned(item.id);
+    const equipped = save.shop.equip[item.slot] === item.id;
+    return (
+      <article key={item.id} className={`item rarity--${item.rarity} ${equipped ? 'item--equipped' : ''} ${isOwned ? '' : 'item--locked'}`}>
+        <div className="item__preview">{isOwned || inShop ? <ItemPreview id={item.id} /> : <span className="item__mystery">?</span>}</div>
+        <span className="rarity-tag">{item.rarity}</span>
+        <strong>{isOwned || inShop ? item.name : '???'}</strong>
+        <span className="muted">{isOwned || inShop ? item.blurb : howToGet(item)}</span>
+        {isOwned ? (
+          <button className={`btn btn--small ${equipped ? 'btn--primary' : ''}`} onClick={() => equip(item)}>
+            {equipped ? (item.slot === 'scene' ? 'Current world' : 'Equipped · remove') : item.slot === 'scene' ? 'Visit' : 'Equip'}
+          </button>
+        ) : item.source.kind === 'shop' && inShop ? (
+          <button className={`btn btn--small btn--gold ${balance < item.source.price ? 'is-short' : ''}`} onClick={() => buy(item)}>
+            <span className="coin" aria-hidden="true" /> {item.source.price}
+          </button>
+        ) : (
+          <span className="item__how">{howToGet(item)}</span>
+        )}
+      </article>
+    );
+  };
+
   return (
     <div className="page">
       <PageHead
-        eyebrow="Shop"
-        title="Treats for your companion"
-        sub={`Coins come from real quests: +10 per quest, +20 per perfect day, +50 for a resurrection.${accessory ? ` Wearing: ${accessory.name}.` : ''}`}
+        eyebrow="Collection"
+        title="Collection"
+        sub={`${have} of ${total} collected. Earn items from daily discoveries, levels, achievements and the shop. No loot boxes, no paid randomness.`}
         right={
           <span className="wallet">
             <span className="coin" aria-hidden="true" /> {balance}
           </span>
         }
       />
-      {section('scene', 'Worlds')}
-      {section('accessory', 'Accessories')}
+      <section className="panel">
+        <h3>Today’s shop (changes daily)</h3>
+        <div className="shop">{shop.map((i) => card(i, true))}</div>
+      </section>
+      <section className="panel">
+        <div className="slot-tabs" role="tablist">
+          {SLOTS.map((sl) => {
+            const items = CATALOG.filter((i) => i.slot === sl);
+            return (
+              <button key={sl} role="tab" aria-selected={slot === sl} className={`slot-tab ${slot === sl ? 'is-active' : ''}`} onClick={() => setSlot(sl)}>
+                {SLOT_LABEL[sl]} <small>{items.filter((i) => owned(i.id)).length}/{items.length}</small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="shop">{CATALOG.filter((i) => i.slot === slot).map((i) => card(i))}</div>
+      </section>
     </div>
   );
 }
@@ -345,6 +384,41 @@ export function SettingsPage({ c, save, update, notify }: { c: PetController | n
         </section>
       )}
       <section className="panel settings">
+        <Setting label="Daily reminder" desc="A friendly nudge at your chosen time if missions are left. Works while the app is open in a tab.">
+          <div className="row row--tight">
+            <input
+              className="input input--time"
+              type="time"
+              value={save.play.reminders.time}
+              onChange={(e) => update((s) => ({ ...s, play: { ...s.play, reminders: { ...s.play.reminders, time: e.target.value } } }))}
+              aria-label="Reminder time"
+            />
+            <Switch
+              on={save.play.reminders.on}
+              label="Daily reminder"
+              onClick={async () => {
+                const turningOn = !save.play.reminders.on;
+                if (turningOn && 'Notification' in window && Notification.permission !== 'granted') {
+                  const perm = await Notification.requestPermission();
+                  if (perm !== 'granted') {
+                    notify('info', 'Notifications are blocked in this browser, so reminders can\u2019t be shown.');
+                    return;
+                  }
+                }
+                update((s) => ({ ...s, play: { ...s.play, reminders: { ...s.play.reminders, on: turningOn } } }));
+              }}
+            />
+          </div>
+        </Setting>
+        {c && (
+          <Setting label="Share your pet" desc="Download a pixel card of your pet to show friends.">
+            <button className="btn btn--small" onClick={() => shareCard(c, save)}>
+              Make card
+            </button>
+          </Setting>
+        )}
+      </section>
+      <section className="panel settings">
         <Setting label="Demo time machine" desc="The engine is a pure function of time, so you can preview the future. Check-ins are stamped at the shifted time.">
           <div className="row row--tight">
             {(
@@ -372,6 +446,66 @@ export function SettingsPage({ c, save, update, notify }: { c: PetController | n
       </section>
     </div>
   );
+}
+
+/** Renders a shareable PNG card of the pet (canvas, no server). */
+async function shareCard(c: PetController, save: SaveData) {
+  const W = 600;
+  const H = 340;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#151815';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#b7c98b';
+  g.fillRect(20, 20, 300, 300);
+  const rows = spriteRows(c.state.alive ? 'happy' : 'ghost');
+  const px = 14;
+  const ox = 20 + (300 - 14 * px) / 2;
+  const oy = 20 + (300 - rows.length * px) / 2;
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === '#' || ch === 'o') {
+        g.fillStyle = ch === '#' ? '#26352b' : '#8ea169';
+        g.fillRect(ox + x * px, oy + y * px, px, px);
+      }
+    }),
+  );
+  g.fillStyle = '#5cf28e';
+  g.font = '22px "Press Start 2P", monospace';
+  g.fillText(c.pet.name, 340, 70);
+  g.fillStyle = '#ffb84d';
+  g.font = '12px "Press Start 2P", monospace';
+  g.fillText(`LV ${c.xp.level} ${c.speciesName}${c.shiny ? ' *' : ''}`, 340, 105);
+  g.fillStyle = '#f1e8d7';
+  g.font = '15px Inter, sans-serif';
+  const lines = [
+    `${c.memory.totalCheckIns} missions cleared`,
+    `${c.memory.fullDays} perfect days`,
+    `Best streak: ${c.bestStreak} days`,
+    `${save.shop.owned.length} collectibles`,
+  ];
+  lines.forEach((l, i) => g.fillText(l, 340, 150 + i * 30));
+  g.fillStyle = '#98a393';
+  g.font = '10px "Press Start 2P", monospace';
+  g.fillText('HAUNT-A-GOTCHI', 340, 310);
+  const blob: Blob | null = await new Promise((res) => cv.toBlob(res, 'image/png'));
+  if (!blob) return;
+  const file = new File([blob], `${c.pet.name}-haunt-a-gotchi.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: `${c.pet.name} on Haunt-a-Gotchi` });
+      return;
+    } catch {
+      // cancelled: fall through to download
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file.name;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function Setting({ label, desc, children }: { label: string; desc: string; children: React.ReactNode }) {
