@@ -1176,3 +1176,4 @@ p.bubble--old::before { content: '↳ '; color: var(--line-hi); }
 @keyframes crate-wiggle { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
 @keyframes rays { to { transform: rotate(360deg); } }
 @keyframes legend-flash { 0% { background-color: rgba(255, 184, 77, 0.5); } 100% { background-color: transparent; } }
+.reveal__item .rarity-tag, .item .rarity-tag { color: #0b0d0b; font-weight: 700; }
