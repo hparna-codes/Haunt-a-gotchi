@@ -18,7 +18,8 @@ Built for **Kiroween 2026** · Category: **Resurrection**
 - **The Haunting:** at 0 health your pet becomes a ghost (never deleted). Light 3 lanterns with 3 full days to resurrect it.
 - **Progression:** XP and levels, **evolution** into 5 species × 3 stages based on which habits you do, and a rare shiny variant.
 - **Daily loop:** a free daily discovery hidden in the world, a rotating daily challenge, a weekly challenge, Feed/Play/Pet/Talk, and a warm welcome-back screen. Never punishes you for missing a day.
-- **Collection:** 33 items in 5 rarity tiers (worlds, hats, costumes, toys, decorations, effects) from discoveries, levels, achievements and a rotating shop. No loot boxes, no paid randomness.
+- **Ghost Arcade:** 5 LCD mini-games played with the A/B/C buttons (Ghost Dodge, Snack Catch, Lane Rush, Bat Bounce, Lantern Lighter) with high scores and a daily coin cap.
+- **Collection & crates:** 33 items in 5 rarity tiers (worlds, hats, costumes, toys, decorations, effects) from discoveries, levels, achievements, a rotating shop and crates with a spinning-reel reveal. Crates cost in-game coins only (never real money), show their odds, and refund duplicates.
 - **A companion with memory:** the pet talks about your real history (favorite habit, perfect days, how long you've been together) and never invents achievements.
 - **Extras:** achievements, a progress calendar, a graveyard of retired pets, synthesized retro sound and music, optional reminders, a shareable pet card, a demo time machine, and reduced-motion support.
 

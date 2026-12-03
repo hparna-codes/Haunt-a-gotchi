@@ -111,7 +111,11 @@ export type Equip = Record<Slot, string | null>;
 export interface PlayState {
   lastSeen: number;
   /** Per local day: interactions done (each counts once), discovery collected, rewards claimed. */
-  days: Record<string, { acts: string[]; discovery?: string; challenge?: boolean; welcome?: boolean }>;
+  days: Record<string, { acts: string[]; discovery?: string; challenge?: boolean; welcome?: boolean; gameCoins?: number }>;
+  /** Minigame high scores. */
+  best: Record<string, number>;
+  /** Crates opened (for stats). */
+  crates: number;
   weekly: Record<string, boolean>;
   bonusXp: number;
   bonusCoins: number;
@@ -156,6 +160,8 @@ export const emptyPlay = (): PlayState => ({
   seenStage: 0,
   seenAch: [],
   reminders: { on: false, time: '17:00' },
+  best: {},
+  crates: 0,
 });
 
 export const emptySave = (): SaveData => ({

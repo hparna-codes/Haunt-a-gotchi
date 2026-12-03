@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Home } from './ui/Home';
 import { Icon, type IconName } from './ui/icons';
+import { ArcadePage } from './ui/Arcade';
 import { HowToPlay } from './ui/HowToPlay';
 import { Onboarding, type Stage } from './ui/Onboarding';
 import { CollectionPage, HabitsPage, ProgressPage, SettingsPage } from './ui/pages';
@@ -10,7 +11,7 @@ import { setMusicEnabled, setSoundEnabled, sfx } from './ui/sound';
 import { loadSave, writeSave, type SaveData } from './ui/store';
 import { usePet, type Notify, type PetController, type ToastKind, type Update } from './ui/usePet';
 
-type Tab = 'home' | 'habits' | 'progress' | 'shop' | 'settings';
+type Tab = 'home' | 'habits' | 'arcade' | 'progress' | 'shop' | 'settings';
 interface Toast {
   id: number;
   kind: ToastKind;
@@ -20,6 +21,7 @@ interface Toast {
 const NAV: { id: Tab; label: string; icon: IconName; needsPet?: boolean }[] = [
   { id: 'home', label: 'Home', icon: 'paw' },
   { id: 'habits', label: 'Habits', icon: 'check', needsPet: true },
+  { id: 'arcade', label: 'Arcade', icon: 'gamepad' },
   { id: 'progress', label: 'Progress', icon: 'flame' },
   { id: 'shop', label: 'Collection', icon: 'sparkles' },
   { id: 'settings', label: 'Settings', icon: 'info' },
@@ -82,6 +84,8 @@ export default function App() {
         <Frame save={save} update={update} c={null} tab={tab} go={go}>
           {tab === 'home' || tab === 'habits' ? (
             <Onboarding stage={stage} setStage={setStage} update={update} />
+          ) : tab === 'arcade' ? (
+            <ArcadePage save={save} update={update} notify={notify} />
           ) : tab === 'progress' ? (
             <ProgressPage c={null} save={save} />
           ) : tab === 'shop' ? (
@@ -134,6 +138,7 @@ function PetApp({
     <Frame save={save} update={update} c={c} tab={tab} go={go}>
       {tab === 'home' && <Home c={c} save={save} />}
       {tab === 'habits' && <HabitsPage c={c} />}
+      {tab === 'arcade' && <ArcadePage save={save} update={update} notify={notify} />}
       {tab === 'progress' && <ProgressPage c={c} save={save} />}
       {tab === 'shop' && <CollectionPage c={c} save={save} update={update} notify={notify} />}
       {tab === 'settings' && <SettingsPage c={c} save={save} update={update} notify={notify} />}

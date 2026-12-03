@@ -5,6 +5,7 @@ import { HabitIcon, PixelSprite, spriteRows } from './sprites';
 import { sfx } from './sound';
 import { achievements, CATALOG, coinBalance, howToGet, shopToday, SLOT_LABEL, type Item } from './shop';
 import { ItemPreview } from './Home';
+import { CrateSection } from './Crates';
 import { localDay, tzOffsetMinutes, type Slot } from './store';
 import { HABIT_PRESETS, newId, type HabitDef, type SaveData } from './store';
 import type { Notify, PetController, Update } from './usePet';
@@ -298,7 +299,7 @@ export function CollectionPage({ c, save, update, notify }: { c: PetController |
       <PageHead
         eyebrow="Collection"
         title="Collection"
-        sub={`${have} of ${total} collected. Earn items from daily discoveries, levels, achievements and the shop. No loot boxes, no paid randomness.`}
+        sub={`${have} of ${total} collected. Earn items from daily discoveries, levels, achievements, the shop and crates (bought with in-game coins only).`}
         right={
           <span className="wallet">
             <span className="coin" aria-hidden="true" /> {balance}
@@ -309,6 +310,7 @@ export function CollectionPage({ c, save, update, notify }: { c: PetController |
         <h3>Today’s shop (changes daily)</h3>
         <div className="shop">{shop.map((i) => card(i, true))}</div>
       </section>
+      <CrateSection save={save} balance={balance} update={update} notify={notify} />
       <section className="panel">
         <div className="slot-tabs" role="tablist">
           {SLOTS.map((sl) => {
